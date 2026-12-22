@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Database">
+<meta name="theme-color" content="#D63A12"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona.svg">
+<title>Database</title>
+<style>
+:root{--t:#0C0C0D;--s:#66666B;--l:#E8E8EB;--c:#F3F3F4;--o:#D63A12}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.35 -apple-system,system-ui,sans-serif;color:var(--t);padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 18px);min-height:100dvh;display:flex;flex-direction:column;gap:14px}
+.d{font-size:13px;font-weight:700;color:var(--o);text-transform:uppercase;letter-spacing:.05em} h1{margin:0;font-size:34px}
+button{font:inherit;border:0;transition:transform .12s,opacity .12s} button:active{transform:scale(.95);opacity:.7}
+.mic{width:120px;height:120px;border-radius:50%;background:var(--o);color:#fff;font-size:44px;margin:6px auto;display:block;box-shadow:0 8px 24px #d63a1244}
+.mic.on{background:#C9141F;animation:p 1s infinite} @keyframes p{50%{transform:scale(1.07)}}
+textarea,input{width:100%;font:inherit;font-size:17px;border:1px solid #C9C9CF;border-radius:12px;padding:12px;min-height:48px}
+textarea{min-height:90px}
+.b{background:var(--t);color:#fff;border-radius:14px;padding:14px;font-weight:700;width:100%}
+.r{display:flex;gap:10px;align-items:center;border:1px solid var(--l);border-radius:14px;padding:11px 14px;margin-top:8px}.r b{font-weight:600}.r small{color:var(--s);margin-left:auto}
+.st{font-size:13px;color:var(--s);text-align:center;min-height:18px}.st.no{color:#C9141F}
+[hidden]{display:none!important}
+</style></head><body>
+<div><div class="d" id="data"></div><h1>Database</h1></div>
+<section id="entra" hidden><div class="st">Accedi una volta sola con l'account di Database.</div><input id="em" type="email" placeholder="Email" autocomplete="username"><div style="height:8px"></div><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><div style="height:10px"></div><button class="b" id="vai">Accedi</button></section>
+<section id="app" hidden>
+<button class="mic" id="mic" aria-label="Detta">🎤</button>
+<textarea id="tx" placeholder="Parla, oppure scrivi (puoi anche usare il microfono della tastiera)"></textarea>
+<button class="b" id="agg">Aggiungi da fare</button>
+<div class="st" id="st"></div>
+<div id="lista"></div>
+</section>
+<script>
+const PROVA = location.search.includes("prova");
+const URL_ = "https://pgmuambtsfaeixosnrrq.supabase.co", CHIAVE = "sb_publishable_dBMg0oEZe0jqgZ_myqotCQ_wHT60Evs";
+const $ = s => document.querySelector(s), LS = localStorage;
+const oggi = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+const leggi = (k, d) => { try { return JSON.parse(LS.getItem(k)) ?? d; } catch { return d; } };
+$("#data").textContent = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+const stato = (t, no) => { const s = $("#st"); s.textContent = t || ""; s.classList.toggle("no", !!no); };
+
+async function api(path, opz = {}, retry = true) {
+  if (PROVA) return mock(path, opz);
+  const s = leggi("db:sess", null); if (!s) throw new Error("accesso");
+  if (Date.now() > s.scade - 60000) await rinnova(s);
+  const r = await fetch(URL_ + path, { ...opz, headers: { apikey: CHIAVE, Authorization: "Bearer " + leggi("db:sess").token, "Content-Type": "application/json", Prefer: "return=minimal", ...(opz.headers || {}) } });
+  if (r.status === 401 && retry) { await rinnova(leggi("db:sess")); return api(path, opz, false); }
+  if (!r.ok) throw new Error("server " + r.status);
+  return r.status === 204 || opz.method === "POST" ? null : r.json();
+}
+async function sessione(corpo, tipo) {
+  const r = await fetch(URL_ + "/auth/v1/token?grant_type=" + tipo, { method: "POST", headers: { apikey: CHIAVE, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!r.ok) throw new Error("accesso");
+  const j = await r.json(); LS.setItem("db:sess", JSON.stringify({ token: j.access_token, refresh: j.refresh_token, scade: Date.now() + j.expires_in * 1000 }));
+}
+const rinnova = s => sessione({ refresh_token: s.refresh }, "refresh_token");
+
+function mock(path, opz) {
+  if (!navigator.onLine) throw new TypeError("offline");
+  if (opz.method === "POST") { const x = JSON.parse(opz.body); LS.setItem("db:mockdati", JSON.stringify([...leggi("db:mockdati", []), x])); return null; }
+  if (path.includes("/groups")) return [{ id: "g1" }];
+  return [{ id: "1", title: "Calcetto", at_time: "21:00", type: "promemoria" }, { id: "2", title: "Comprare il pane", at_time: null, type: "attivita" }, ...leggi("db:mockdati", [])];
+}
+
+async function agenda() {
+  try {
+    const d = await api(`/rest/v1/tasks?select=id,title,at_time,type&deleted_at=is.null&completed_at=is.null&planned=eq.${oggi()}&order=at_time.asc.nullslast`);
+    LS.setItem("db:agenda", JSON.stringify({ t: Date.now(), d })); mostra(d); stato(PROVA ? "(prova: dati finti)" : "");
+  } catch (e) {
+    if (e.message === "accesso") return entra();
+    const c = leggi("db:agenda", null); if (c) { mostra(c.d); stato("Senza connessione: vedi i dati di " + new Date(c.t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }), true); } else stato("Senza connessione", true);
+  }
+}
+function mostra(d) {
+  const l = $("#lista"); l.replaceChildren();
+  if (!d.length) { l.innerHTML = '<div class="st">Niente in programma oggi</div>'; return; }
+  d.forEach(x => { const r = document.createElement("div"); r.className = "r"; const b = document.createElement("b"); b.textContent = x.title; const s = document.createElement("small"); s.textContent = x.at_time || ""; r.append(b, s); l.append(r); });
+}
+
+// Aggiunte: se manca internet restano in coda e partono appena torna la rete.
+async function manda(voce) {
+  const g = (await api("/rest/v1/groups?select=id&deleted_at=is.null&order=position.asc&limit=1"))[0];
+  const ora = new Date().toISOString();
+  await api("/rest/v1/tasks", { method: "POST", body: JSON.stringify({ id: crypto.randomUUID(), group_id: g.id, title: voce, type: "attivita", position: 0, created_at: ora, updated_at: ora }) });
+}
+async function svuota() {
+  let c = leggi("db:coda", []); if (!c.length || !navigator.onLine) return;
+  const resto = []; for (const v of c) { try { await manda(v); } catch (e) { resto.push(v); } }
+  LS.setItem("db:coda", JSON.stringify(resto)); if (resto.length < c.length) { stato("Aggiunte inviate"); agenda(); }
+}
+$("#agg").onclick = async () => {
+  const v = $("#tx").value.trim(); if (!v) return; $("#tx").value = "";
+  try { await manda(v); stato("Aggiunto ✓"); agenda(); }
+  catch (e) { if (e.message === "accesso") return entra(); LS.setItem("db:coda", JSON.stringify([...leggi("db:coda", []), v])); stato("Senza connessione: lo mando appena torna internet", true); }
+};
+addEventListener("online", () => { svuota(); agenda(); });
+
+// Voce
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+$("#mic").onclick = () => {
+  if (!SR) { $("#tx").focus(); stato("Usa il microfono della tastiera 🎤", true); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = "it-IT"; rec.interimResults = true; $("#mic").classList.add("on"); const base = $("#tx").value ? $("#tx").value + " " : "";
+  rec.onresult = e => { $("#tx").value = base + [...e.results].map(r => r[0].transcript).join(" "); };
+  rec.onerror = () => stato("Microfono non disponibile: usa quello della tastiera", true);
+  rec.onend = () => { rec = null; $("#mic").classList.remove("on"); };
+  rec.start();
+};
+
+function entra() { $("#app").hidden = true; $("#entra").hidden = false; }
+$("#vai").onclick = async () => { try { await sessione({ email: $("#em").value.trim(), password: $("#pw").value }, "password"); $("#pw").value = ""; $("#entra").hidden = true; $("#app").hidden = false; agenda(); svuota(); } catch { stato("Email o password non corrette", true); $("#entra").prepend($("#st")); } };
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (PROVA || leggi("db:sess", null)) { $("#app").hidden = false; agenda(); svuota(); } else entra();
+</script></body></html>
