@@ -180,6 +180,22 @@
   .az .tondo, .barra .tondo, .mt .tondo { background:rgba(118,118,128,.16); }
   .cerca { border:0; background:rgba(118,118,128,.14); }
   @media (prefers-color-scheme: dark) { .seg button.on { background:#636366; color:#fff; } .adesso .corso { background:#12301D; } .adesso .pross { background:var(--l3); } }
+  /* Le schede stanno sopra la barra in alto, gli avvisi sopra tutto */
+  .vel { z-index:20; backdrop-filter:none; -webkit-backdrop-filter:none; } .fg { z-index:21; } .toast { z-index:25; }
+  .aperto .toast { bottom:calc(env(safe-area-inset-bottom) + 20px); }
+  html, body { font-size:calc(16px*var(--dt,1)); }
+  /* Sotto i 16px l'iPhone ingrandisce la pagina quando tocchi un campo */
+  .cerca, .login input, .fg input[type=text], .fg textarea, .fg select, .fg input[type=number], .fg input[type=date], .fg input[type=time], .fg .grp > textarea, .fg .rg input.pill { font-size:max(16px, calc(17px*var(--dt,1))); }
+  .fg .grp > input.gr-tit { font-size:calc(21px*var(--dt,1)); }
+  .sc2 button.on { color:var(--sup); }
+  .fg .azioni { margin-bottom:14px; } .fg .grp > .sotto-riga { padding:9px 16px; min-height:48px; } #note-lista { margin-top:14px; }
+  .imp, .imp.fisso { box-shadow:none; background-image:linear-gradient(var(--testo),var(--testo)); background-size:3px 100%; background-repeat:no-repeat; }
+  .chips:has(+ *) { border-bottom:0; }
+  .rap { font-size:calc(16px*var(--dt,1)); line-height:1.5; overflow-wrap:anywhere; padding:14px 16px; } .rap > :first-child { margin-top:0; }
+  .rap h4 { margin:18px 0 6px; font-size:1.1em; } .rap p { margin:0 0 10px; } .rap ul { margin:0 0 10px; padding-left:20px; } .rap li { margin-bottom:4px; } .rap a { color:var(--oggi); }
+  .rap .tab { overflow-x:auto; margin:0 0 12px; } .rap table { border-collapse:collapse; font-size:.88em; } .rap td, .rap th { border:.5px solid var(--bordo); padding:6px 8px; text-align:left; vertical-align:top; min-width:90px; overflow-wrap:normal; }
+  :focus-visible { outline:2px solid var(--oggi); outline-offset:-2px; } input:focus-visible, textarea:focus-visible { outline:none; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration:.01ms !important; animation-duration:1.6s !important; } }
 </style>
 </head>
 <body>
@@ -216,7 +232,7 @@
 <div class="login" id="login" hidden><form id="fl"><h1>Database</h1><p>Accedi una volta sola con l'email e la password del tuo account Database.</p>
   <input type="email" id="em" autocomplete="username" placeholder="Email" required><input type="password" id="pw" autocomplete="current-password" placeholder="Password" required>
   <button class="invia" id="vai" style="margin-top:4px">Accedi</button><div class="vuoto" id="el" style="padding:0"></div></form></div>
-<div class="toast" id="toast"><span id="toast-t"></span><button id="toast-b">Annulla</button></div>
+<div class="toast" id="toast" role="status"><span id="toast-t"></span><button id="toast-b">Annulla</button></div>
 
 <script src="db.js"></script>
 <script>
@@ -251,12 +267,20 @@ function el(tag, attr = {}, ...figli) {
 
 // ---- connettore -----------------------------------------------------------------
 // Copia dell'ultima lettura riuscita: senza internet la pagina mostra quella (solo lettura).
-const LETTURE = /^(leggi_|cerca$|riepilogo)/;
+const LETTURE = /^(leggi_|riepilogo)/;
 let fuoriRete = 0;                       // ora (ms) della copia mostrata al posto dei dati nuovi, 0 = dati freschi
 const memoria = new Map();
 const copia = {
   dai(k) { try { const x = localStorage.getItem(k); if (x) return JSON.parse(x); } catch (_) {} return memoria.get(k) || null; },
-  metti(k, v) { memoria.set(k, v); try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+  metti(k, v) { memoria.set(k, v); try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { this.sfoltisci(20); } },
+  /** Tiene le `n` copie più recenti: senza, la memoria del telefono si riempirebbe col tempo. */
+  sfoltisci(n) {
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith("db:") && k !== "db:sess")
+        .map(k => { try { return [k, JSON.parse(localStorage.getItem(k)).t || 0]; } catch (_) { return [k, 0]; } })
+        .sort((a, b) => b[1] - a[1]).slice(n).forEach(([k]) => localStorage.removeItem(k));
+    } catch (_) {}
+  },
 };
 async function chiama(tool, input = {}) {
   const chiave = "db:" + tool + ":" + JSON.stringify(input);
@@ -268,17 +292,15 @@ async function chiama(tool, input = {}) {
     const rete = !e || !e.code || e.code === "server_unavailable" || e.code === "upstream_error";
     if (!rete) throw e;
     if (LETTURE.test(tool)) { const c = copia.dai(chiave); if (c) { fuoriRete = Math.min(fuoriRete || c.t, c.t); return c.p; } throw e; }
-    const x = new Error("offline"); x.code = "offline"; throw x;
+    const x = new Error("offline"); x.code = e && e.code === "server_unavailable" ? "scrittura_incerta" : "offline"; throw x;
   }
 }
 function messaggioErrore(e) {
   switch (e && e.code) {
-    case "server_not_connected": return "«Database» non risulta collegato a questo account Claude. Controlla in Impostazioni → Connettori.";
     case "needs_reauth": setTimeout(mostraLogin, 0); return "Accedi di nuovo.";
-    case "approval_required": case "consent_required": return "Serve il tuo permesso per usare «Database». Tocca ↻ e consenti.";
-    case "not_in_manifest": case "blocked_by_policy": return "Questa pagina non può usare «Database» per questo account.";
+    case "scrittura_incerta": return "Il server non ha risposto in tempo. Controlla se la modifica c'è, prima di riprovare.";
     case "offline": return "Senza connessione: per aggiungere o modificare serve internet.";
-    case "tool_error": return (e.message || "Il server ha rifiutato la richiesta.").replace(/^.*?:\s*/, "");
+    case "tool_error": return (e.message || "Il server ha rifiutato la richiesta.").replace(/^Database:\s*/, "");
     case "server_unavailable": case "upstream_error": return "Il server non risponde. Riprova tra poco.";
     default: return "Qualcosa non ha funzionato. Riprova.";
   }
@@ -292,13 +314,14 @@ function toast(testo, azione, nome = "Annulla") {
 const sovrappone = r => r && r.si_sovrappone_a && r.si_sovrappone_a.length ? "Attenzione: si sovrappone a " + r.si_sovrappone_a.map(x => x.titolo).join(", ") : "";
 
 // ---- righe -----------------------------------------------------------------------
-function riga({ id, ora, dur, titolo, sotto, classe = "", spunta, onApri, giornoIntero }) {
+function riga({ id, ora, dur, titolo, sotto, classe = "", spunta, onApri, giornoIntero, via }) {
+  via = via || (id ? { nome: "Elimina", fa: () => eliminaVoce(id, titolo) } : null);
   const r = el("div", { class: `riga ${classe}${spunta && spunta.fatta ? " fatta" : ""}`, role: "button", tabindex: "0" });
   const w = el("div", { class: "sw" });
   if (spunta) w.append(el("div", { class: "az-f", "aria-hidden": "true" }, spunta.fatta ? "Riapri" : "Fatto"));
-  if (id) w.append(el("div", { class: "az-e", "aria-hidden": "true" }, "Elimina"));
+  if (via) w.append(el("div", { class: "az-e", "aria-hidden": "true" }, via.nome));
   w.append(r);
-  scorri(r, { fatto: spunta ? () => (spunta.fatta ? riapri(spunta.id) : completa(spunta.id, r)) : null, elimina: id ? () => eliminaVoce(id, titolo) : null });
+  scorri(r, { fatto: spunta ? () => (spunta.fatta ? riapri(spunta.id) : completa(spunta.id, r)) : null, elimina: via ? via.fa : null });
   if (spunta) {
     const b = el("button", { class: "spunta", "aria-label": spunta.fatta ? "Fatto: tocca per riaprire" : "Segna come fatto", html: CHECK });
     b.addEventListener("click", ev => { ev.stopPropagation(); spunta.fatta ? riapri(spunta.id) : completa(spunta.id, r); });
@@ -324,22 +347,48 @@ function scorri(r, az) {
     }
     dx = Math.max(az.elimina ? -140 : 0, Math.min(az.fatto ? 140 : 0, mx)); r.style.transform = `translateX(${dx}px)`;
   });
-  const fine = () => {
+  const fine = ev => {
     if (!att) return; att = false; if (!deciso) return;
     r.classList.remove("trasc"); r.parentNode.classList.remove("mov"); const d = dx; r.style.transform = ""; r._mosso = Date.now();
+    if (ev.type === "pointercancel") return;         // gesto interrotto dal telefono: non si fa niente
     if (d > 80 && az.fatto) az.fatto(); else if (d < -80 && az.elimina) az.elimina();
   };
   r.addEventListener("pointerup", fine); r.addEventListener("pointercancel", fine);
 }
 async function eliminaVoce(id, titolo) {
   try {
-    await chiama("elimina", { id });
-    toast("«" + titolo + "» eliminata", async () => { try { await chiama("ripristina_da_archivio", { id }); ricarica(true); } catch (e) { errore(e); } });
+    const { prima } = await chiama("elimina", { id });
+    toast("Eliminato: " + titolo, async () => { try { await chiama("ripristina_da_archivio", { id, prima }); toast("Ripristinato"); ricarica(true); } catch (e) { errore(e); } });
     ricarica(true);
   } catch (e) { errore(e); }
 }
+async function eliminaNota(id) {
+  try {
+    await chiama("elimina_nota", { id });
+    toast("Nota eliminata", async () => { try { await chiama("ripristina_nota", { id }); toast("Ripristinata"); ricarica(); } catch (e) { errore(e); } });
+    ricarica();
+  } catch (e) { errore(e); }
+}
+async function saltaGiorno(id, giorno) {
+  try {
+    await chiama("salta_giorno", { id, giorno });
+    toast("Saltato " + lungo(giorno).toLowerCase(), async () => { try { await chiama("salta_giorno", { id, giorno, salta: false }); ricarica(true); } catch (e) { errore(e); } });
+    ricarica(true);
+  } catch (e) { errore(e); }
+}
+/** Un tasto che parla col server: finché non finisce non si può ripremere, così niente doppioni. */
+function alTocco(b, fa) {
+  b.addEventListener("click", async () => {
+    if (b.disabled) return; b.disabled = true;
+    try { await fa(); } catch (e) { errore(e); } finally { b.disabled = false; }
+  });
+  return b;
+}
+// Se due letture si accavallano (tocchi veloci) vale solo l'ultima: niente righe doppie.
+const turni = {};
+const turno = k => { const n = turni[k] = (turni[k] || 0) + 1; return () => turni[k] === n; };
 const rigaImpegno = v => riga({ id: v.id, ora: v.ora, dur: v.durata_minuti, giornoIntero: !v.ora, titolo: v.titolo,
-  sotto: v.si_ripete ? "si ripete ogni settimana" : (v.note || ""), classe: "imp" + (v.si_ripete ? " fisso" : ""), onApri: () => apri(v.id, v.giorno) });
+  sotto: v.si_ripete ? "si ripete ogni settimana" : (v.note || ""), classe: "imp" + (v.si_ripete ? " fisso" : ""), onApri: () => apri(v.id, v.giorno), via: v.si_ripete ? { nome: "Salta", fa: () => saltaGiorno(v.id, v.giorno) } : null });
 const rigaFare = (v, fatta = false) => riga({ id: v.id, ora: v.ora, dur: v.durata_minuti, titolo: v.titolo, sotto: v.scadenza ? "entro il " + lungo(v.scadenza).toLowerCase() : "",
   spunta: { id: v.id, fatta }, onApri: () => apri(v.id, v.giorno) });
 function sezione(titolo, righe, vuoto, extra) {
@@ -351,21 +400,22 @@ function sezione(titolo, righe, vuoto, extra) {
 
 // ---- schermate -------------------------------------------------------------------
 async function caricaOggi() {
-  const [g, r] = await Promise.all([chiama("leggi_impegni_oggi"), chiama("riepilogo_widget")]);
+  const mio = turno("oggi"), [g, r] = await Promise.all([chiama("leggi_impegni_oggi"), chiama("riepilogo_widget")]);
+  if (!mio()) return;
   oggi = g.giorno;
   const d = daIso(oggi);
   $("#data").textContent = `${maiusc(GIORNI[d.getUTCDay()])} ${d.getUTCDate()} ${MESI[d.getUTCMonth()]}`;
   const s = $("#s-oggi"); s.replaceChildren();
   const corso = r.in_corso, pross = r.prossimo;
   const cb = el("div", { class: corso ? "corso" : "" }, el("small", {}, "In corso"), el("b", {}, corso ? corso.titolo : "Niente"));
-  if (corso && corso.tipo === "lavoro") { cb.setAttribute("role", "button"); cb.addEventListener("click", () => apri(corso.id)); }
-  s.append(el("div", { class: "adesso" }, cb,
-    el("div", { class: "pross" }, el("small", {}, pross ? `Prossimo · ${pross.ora}` : "Prossimo"), el("b", {}, pross ? pross.titolo : "Niente per oggi"))));
+  const pb = el("div", { class: "pross" }, el("small", {}, pross ? `Prossimo · ${pross.ora}` : "Prossimo"), el("b", {}, pross ? pross.titolo : "Niente per oggi"));
+  [[cb, corso], [pb, pross]].forEach(([e, v]) => { if (v) { e.setAttribute("role", "button"); e.addEventListener("click", () => apri(v.id, oggi)); } });
+  s.append(el("div", { class: "adesso" }, cb, pb));
   s.append(sezione("Impegni", g.appuntamenti.map(rigaImpegno), "Nessun impegno"));
-  s.append(sezione("Da fare oggi", g.da_fare.map(v => rigaFare(v)), "Niente da fare per oggi", g.da_fare.length ? `${g.da_fare.length} rimaste` : ""));
-  s.append(sezione("Routine", g.routine.map(v => riga({ id: v.id, ora: v.ora, titolo: v.titolo, classe: "rou", spunta: { id: v.id, fatta: v.fatta }, onApri: () => apri(v.id, v.giorno) }))));
+  s.append(sezione("Da fare oggi", g.da_fare.map(v => rigaFare(v)), "Niente da fare per oggi", g.da_fare.length ? `${g.da_fare.length} ${g.da_fare.length === 1 ? "rimasta" : "rimaste"}` : ""));
+  if (g.routine.length) s.append(sezione("Routine", g.routine.map(v => riga({ id: v.id, ora: v.ora, titolo: v.titolo, classe: "rou", spunta: { id: v.id, fatta: v.fatta }, onApri: () => apri(v.id, v.giorno) }))));
   if (g.rimaste_indietro.length) s.append(sezione("Rimaste indietro", g.rimaste_indietro.map(v => riga({
-    ora: v.ora, titolo: v.titolo, sotto: v.giorno ? lungo(v.giorno).toLowerCase() : "", classe: "ind",
+    id: v.id, ora: v.ora, titolo: v.titolo, sotto: v.giorno ? lungo(v.giorno).toLowerCase() : "", classe: "ind",
     spunta: { id: v.id, fatta: false }, onApri: () => apri(v.id, v.giorno) }))));
   if (!meseCorrente) { meseCorrente = oggi.slice(0, 7); giornoScelto = oggi; }
 }
@@ -374,7 +424,8 @@ async function caricaMese() {
   const [y, m] = meseCorrente.split("-").map(Number);
   $("#mese-t").textContent = `${maiusc(MESI[m - 1])} ${y}`;
   const primo = `${meseCorrente}-01`, ultimo = iso(new Date(Date.UTC(y, m, 0)));
-  const voci = await chiama("leggi_appuntamenti", { da: primo, a: ultimo });
+  const mio = turno("mese"), voci = await chiama("leggi_appuntamenti", { da: primo, a: ultimo });
+  if (!mio()) return;
   const conPunto = new Set(voci.filter(v => !v.si_ripete).map(v => v.giorno));
   const griglia = $("#mese"); griglia.replaceChildren();
   ["L", "M", "M", "G", "V", "S", "D"].forEach(n => griglia.append(el("div", { class: "n" }, n)));
@@ -383,16 +434,19 @@ async function caricaMese() {
   const giorni = new Date(Date.UTC(y, m, 0)).getUTCDate();
   for (let g = 1; g <= giorni; g++) {
     const data = `${meseCorrente}-${pad(g)}`;
-    griglia.append(el("button", { class: (data === oggi ? "oggi " : "") + (data === giornoScelto ? "sc" : ""), on: { click: () => { giornoScelto = data; caricaMese(); } } },
+    griglia.append(el("button", { class: (data === oggi ? "oggi " : "") + (data === giornoScelto ? "sc" : ""), "aria-label": lungo(data),
+      on: { click: ev => { giornoScelto = data; $$("button.sc", griglia).forEach(x => x.classList.remove("sc")); ev.currentTarget.classList.add("sc"); caricaGiorno(data).catch(e => avviso(messaggioErrore(e))); } } },
       String(g), conPunto.has(data) ? el("span", { class: "p" }, el("i")) : null));
   }
   await caricaGiorno(giornoScelto && giornoScelto.startsWith(meseCorrente) ? giornoScelto : null);
 }
 async function caricaGiorno(data) {
-  const ag = $("#agenda"); ag.replaceChildren();
-  if (!data) { $("#gg-t").textContent = "Scegli un giorno"; return; }
+  const ag = $("#agenda"), mio = turno("giorno");
+  if (!data) { ag.replaceChildren(); $("#gg-t").textContent = "Scegli un giorno"; return; }
   $("#gg-t").textContent = lungo(data);
   const g = await chiama("leggi_impegni_oggi", { data });
+  if (!mio()) return;
+  ag.replaceChildren();
   const righe = [...g.appuntamenti.map(rigaImpegno), ...g.da_fare.map(v => rigaFare(v)), ...g.routine.map(v => riga({ id: v.id, ora: v.ora, titolo: v.titolo, classe: "rou", onApri: () => apri(v.id, v.giorno) }))];
   if (righe.length) ag.append(el("div", { class: "gruppo" }, righe)); else ag.append(el("div", { class: "vuoto" }, "Niente in programma"));
 }
@@ -400,7 +454,8 @@ async function caricaGiorno(data) {
 const COLORI = ["#1F8A52", "#7044C9", "#B58100", "#11867C", "#C2367A", "#8C6A45"];
 async function caricaFare() {
   if ($("#cerca").value.trim()) return cercaOra();
-  const gruppi = await chiama("leggi_da_fare");
+  const mio = turno("fare"), gruppi = await chiama("leggi_da_fare");
+  if (!mio()) return;
   const box = $("#fare-lista"); box.replaceChildren();
   if (!gruppi.length) { box.append(el("div", { class: "vuoto" }, "Niente da fare senza una data")); return; }
   gruppi.forEach((g, i) => {
@@ -408,19 +463,21 @@ async function caricaFare() {
     box.append(el("div", { class: "gruppo" }, g.voci.map(v => riga({ id: v.id, titolo: v.titolo, spunta: { id: v.id, fatta: false }, onApri: () => apri(v.id) }))));
   });
 }
+const NOMI_TIPO = { attivita: "Da fare", impegno: "Impegno", quotidiana: "Routine", progetto: "Progetto", tempo: "Tempo dedicato" };
 async function cercaOra() {
   const testo = $("#cerca").value.trim(), box = $("#fare-lista");
   if (!testo) return caricaFare();
-  const r = await chiama("cerca", { testo });
-  if ($("#cerca").value.trim() !== testo) return;
+  const mio = turno("fare"), r = await chiama("cerca", { testo });
+  if (!mio() || $("#cerca").value.trim() !== testo) return;
   box.replaceChildren();
   if (!r.length) { box.append(el("div", { class: "vuoto" }, "Non trovo niente")); return; }
   box.append(el("div", { class: "gruppo" }, r.map(v => riga({ id: v.id, ora: v.ora, titolo: v.titolo, spunta: v.tipo === "impegno" ? null : { id: v.id, fatta: v.completata },
-    sotto: [v.tipo, v.gruppo, v.giorno ? lungo(v.giorno).toLowerCase() : ""].filter(Boolean).join(" · "), onApri: () => apri(v.id, v.giorno) }))));
+    sotto: [NOMI_TIPO[v.tipo] || v.tipo, v.gruppo, v.giorno ? lungo(v.giorno).toLowerCase() : ""].filter(Boolean).join(" · "), onApri: () => apri(v.id, v.giorno) }))));
 }
 
 async function caricaProgetti() {
-  const p = await chiama("leggi_progetti");
+  const mio = turno("prog"), p = await chiama("leggi_progetti");
+  if (!mio()) return;
   const s = $("#s-prog"); s.replaceChildren();
   s.append(el("h2", {}, "Progetti aperti", el("span", {}, String(p.length))));
   if (!p.length) s.append(el("div", { class: "vuoto" }, "Nessun progetto aperto. Tocca + per crearne uno."));
@@ -433,22 +490,25 @@ async function caricaProgetti() {
 }
 
 async function caricaNote() {
-  const box = $("#note-lista"); box.replaceChildren();
+  const box = $("#note-lista"), mio = turno("note"), g = el("div", { class: "gruppo" });
   if (notaModo === "note") {
     const n = await chiama("leggi_note");
+    if (!mio()) return; box.replaceChildren();
     if (!n.length) box.append(el("div", { class: "vuoto" }, "Nessuna nota. Tocca + per scriverne una."));
-    n.forEach(x => { const [prima, ...resto] = x.testo.split("\n"); box.append(riga({ titolo: prima || "(senza titolo)", sotto: resto.join(" ").trim().slice(0, 90), onApri: () => notaForm(x) })); });
+    n.forEach(x => { const [prima, ...resto] = x.testo.split("\n"); g.append(riga({ titolo: prima || "(senza titolo)", sotto: resto.join(" ").trim().slice(0, 90), onApri: () => notaForm(x), via: { nome: "Elimina", fa: () => eliminaNota(x.id) } })); });
   } else {
     const r = await chiama("leggi_report");
+    if (!mio()) return; box.replaceChildren();
     if (!r.length) box.append(el("div", { class: "vuoto" }, "Nessun report salvato"));
-    r.forEach(x => box.append(riga({ titolo: x.titolo, sotto: (x.creato || "").slice(0, 10).split("-").reverse().join("/"), onApri: () => reportApri(x.id) })));
+    r.forEach(x => g.append(riga({ titolo: x.titolo, sotto: (x.creato || "").slice(0, 10).split("-").reverse().join("/"), onApri: () => reportApri(x.id) })));
   }
+  if (g.children.length) box.append(g);
 }
 
 async function ricarica(tutto = false) {
   const b = $("#agg"); b.classList.add("gira"); avviso(""); fuoriRete = 0;
   try {
-    if (tutto || !oggi || vista === "oggi") await caricaOggi();
+    if (tutto || !oggi || vista === "oggi" || DB.roma().giorno !== oggi) await caricaOggi();
     if (vista === "cal") await caricaMese();
     if (vista === "fare") await caricaFare();
     if (vista === "prog") await caricaProgetti();
@@ -467,9 +527,12 @@ async function completa(id, r) {
 async function riapri(id) { try { await chiama("rimetti_da_fare", { id }); ricarica(); } catch (e) { errore(e); } }
 
 // ---- fogli ---------------------------------------------------------------------------
-function foglio(...contenuto) { $("#fg").replaceChildren(el("div", { class: "mani" }), ...contenuto.flat()); document.body.classList.add("aperto"); $("#fg").scrollTop = 0; }
-function chiudi() { document.body.classList.remove("aperto"); }
-$("#vel").addEventListener("click", chiudi);
+let sporco = null;                       // dice se nella scheda aperta c'è qualcosa di scritto e non salvato
+function foglio(...contenuto) { sporco = null;  $("#fg").replaceChildren(el("div", { class: "mani" }), ...contenuto.flat()); document.body.classList.add("aperto"); $("#fg").scrollTop = 0; }
+function chiudi() { sporco = null; document.body.classList.remove("aperto"); if (document.activeElement) document.activeElement.blur(); if (ascoltando && dett) dett.stop().catch(() => {}); taDett = null; }
+/** Tocco fuori o trascinamento: se c'è del testo non salvato la scheda resta aperta. */
+function chiudiPiano() { if (sporco && sporco()) toast("Hai scritto qualcosa: salva, oppure tocca «Annulla» per buttarlo."); else chiudi(); }
+$("#vel").addEventListener("click", chiudiPiano);
 
 function scelte(opzioni, valore, onCambia, { multi = false } = {}) {
   const box = el("div", { class: "sc2" });
@@ -483,16 +546,6 @@ function scelte(opzioni, valore, onCambia, { multi = false } = {}) {
     box.append(b);
   });
   return box;
-}
-function campoData(tipo, valore, onCambia, rapidi) {
-  const inp = el("input", { type: tipo, value: valore || "" });
-  inp.addEventListener("change", () => onCambia(inp.value || null));
-  const x = el("button", { type: "button", class: "x", "aria-label": "Togli" }, "✕");
-  x.addEventListener("click", () => { inp.value = ""; onCambia(null); });
-  const f = document.createDocumentFragment();
-  f.append(el("div", { class: "due" }, inp, x));
-  if (rapidi) f.append(el("div", { class: "sc2 sotto" }, rapidi.map(([nome, v]) => { const b = el("button", { type: "button" }, nome); b.addEventListener("click", () => { inp.value = v || ""; onCambia(v); }); return b; })));
-  return f;
 }
 
 // ---- pezzi dei moduli, in stile iOS ------------------------------------------------------
@@ -524,13 +577,15 @@ function testa(titolo, sx, dx) {
 /** Una riga «Data», «Ora» o «Entro il»: interruttore + selettore, e (per la data) scorciatoie. */
 function rigaQuando(k, nome, tipoInput, valore, cb, predefinito, rapidi) {
   const inp = el("input", { type: tipoInput, class: "pill", value: valore || "", "aria-label": nome });
-  const chips = rapidi ? el("div", { class: "chips" }, rapidi.map(([n, v]) => { const b = el("button", { type: "button" }, n); b.addEventListener("click", () => { inp.value = v; cb(v); }); return b; })) : null;
-  const mostra = on => { inp.hidden = !on; if (chips) chips.hidden = !on; };
-  mostra(!!valore);
-  inp.addEventListener("change", () => cb(inp.value || null));
+  const chips = rapidi ? el("div", { class: "chips" }, rapidi.map(([n, v]) => { const b = el("button", { type: "button", "data-v": v }, n); b.addEventListener("click", () => metti(v)); return b; })) : null;
   const sw = el("input", { type: "checkbox", class: "ios", "aria-label": nome, checked: !!valore });
-  sw.addEventListener("change", () => { mostra(sw.checked); if (sw.checked) { if (!inp.value) inp.value = predefinito(); cb(inp.value); } else cb(null); });
-  return [rg(k, nome, inp, sw), chips];
+  const mostra = on => { sw.checked = on; inp.hidden = !on; if (chips) { chips.hidden = !on; $$("button", chips).forEach(b => b.classList.toggle("on", b.dataset.v === inp.value)); } };
+  const metti = v => { if (v) inp.value = v; mostra(!!v); cb(v || null); };
+  mostra(!!valore);
+  inp.addEventListener("change", () => metti(inp.value));
+  sw.addEventListener("change", () => metti(sw.checked ? inp.value || predefinito() : null));
+  const parti = [rg(k, nome, inp, sw), chips]; parti.metti = metti; parti.predefinito = predefinito;
+  return parti;
 }
 const PASSI_DURATA = [5, 15, 30, 45, 60, 90, 120, 180, 240];
 function rigaDurata(s) {
@@ -544,22 +599,23 @@ function rigaDurata(s) {
   set(s.durata_minuti ?? null);
   return [r, chips];
 }
-const oraProssima = () => pad((new Date().getHours() + 1) % 24) + ":00";
+const oraProssima = () => pad(Math.min(23, new Date().getHours() + 1)) + ":00";
 
 /** Il modulo con tutti i campi, a liste raggruppate. `tipo`: attivita, impegno, quotidiana, progetto. */
 function modulo(tipo, s) {
   const f = document.createDocumentFragment();
   const t = el("input", { type: "text", class: "gr-tit", placeholder: tipo === "impegno" ? "Titolo dell'impegno" : "Titolo", value: s.titolo || "", "aria-label": "Titolo", enterkeyhint: "done" });
   t.addEventListener("input", () => { s.titolo = t.value; });
+  t.addEventListener("keydown", e => { if (e.key === "Enter") t.blur(); });
   const nt = el("textarea", { placeholder: "Note: come farlo, link, numeri…", "aria-label": "Note" }, s.note || "");
   nt.addEventListener("input", () => { s.note = nt.value; });
   f.append(gruppoUI(t, nt));
   if (tipo === "attivita" || tipo === "impegno") {
     const rapidi = [["Oggi", oggi], ["Domani", piuGiorni(oggi, 1)], ["Fra una settimana", piuGiorni(oggi, 7)]];
-    f.append(gruppoUI(
-      rigaQuando("cal", "Data", "date", s.giorno, v => { s.giorno = v; }, () => oggi, rapidi),
-      rigaQuando("ora", "Ora", "time", s.ora, v => { s.ora = v; }, oraProssima),
-      rigaDurata(s)));
+    // Come nei Promemoria: se metti un'ora si accende il giorno, se togli il giorno se ne va anche l'ora.
+    const data = rigaQuando("cal", "Data", "date", s.giorno, v => { s.giorno = v; if (!v && s.ora && !s.scadenza) ora.metti(null); }, () => oggi, rapidi);
+    const ora = rigaQuando("ora", "Ora", "time", s.ora, v => { s.ora = v; if (v && !s.giorno && !s.scadenza) data.metti(oggi); }, oraProssima);
+    f.append(gruppoUI(data, ora, rigaDurata(s)));
   } else if (tipo === "quotidiana") {
     f.append(gruppoUI(rigaQuando("ora", "Avviso alle", "time", s.ora, v => { s.ora = v; }, oraProssima)));
   }
@@ -597,7 +653,13 @@ function nuovo() {
     invia.classList.toggle("spento", !s.titolo.trim());
   };
   corpo.addEventListener("input", () => invia.classList.toggle("spento", !s.titolo.trim()));
-  const cambiaTipo = v => { const vecchio = s; tipo = v; s = { ...vuota(v), titolo: vecchio.titolo, note: vecchio.note }; if (v === "attivita" || (v === "impegno" && vecchio.giorno)) s.giorno = vecchio.giorno || s.giorno; disegna(); };
+  // Cambiando tipo resta quello che hai scelto tu, non i valori già pronti dell'altro tipo.
+  const cambiaTipo = v => {
+    const vecchio = s, base = vuota(tipo); tipo = v; s = { ...vuota(v), titolo: vecchio.titolo, note: vecchio.note };
+    if (v === "attivita" || v === "impegno") for (const k of ["giorno", "ora", "durata_minuti"]) if (vecchio[k] !== base[k] && vecchio[k] != null) s[k] = vecchio[k];
+    if (s.ora && !s.giorno && v === "attivita") s.giorno = vecchio.giorno || oggi;
+    disegna();
+  };
   invia.addEventListener("click", async () => {
     if (!s.titolo.trim()) { $(".gr-tit", corpo).focus(); return; }
     const d = { titolo: s.titolo.trim(), tipo, gruppo: s.gruppo };
@@ -613,21 +675,23 @@ function nuovo() {
   });
   foglio(testa("Nuovo", { nome: "Annulla", fa: chiudi }, invia),
     segmentato([["attivita", "Da fare"], ["impegno", "Impegno"], ["quotidiana", "Routine"], ["progetto", "Progetto"]], tipo, cambiaTipo), corpo);
-  disegna();
+  disegna(); sporco = () => !!(s.titolo.trim() || s.note.trim() || passi.trim());
 }
 
-async function apri(id, giornoCtx) {
+async function apri(id, giornoCtx, bozza) {
   let v;
   try { v = await chiama("leggi_voce", { id }); } catch (e) { errore(e); return; }
   const tipo = v.tipo, s = { titolo: v.titolo, gruppo: v.gruppo, giorno: v.giorno, ora: v.ora, durata_minuti: v.durata_minuti, scadenza: v.scadenza,
     priorita: v.priorita, note: v.note || "", ripete: [...v.ripete], blocco: v.blocco };
   const orig = JSON.parse(JSON.stringify(s));
+  if (bozza) Object.assign(s, bozza);
+  const cambiati = () => { const d = {}; for (const k of Object.keys(s)) if (!uguali(s[k], orig[k])) d[k] = typeof s[k] === "string" ? s[k].trim() : s[k]; return d; };
+  const riapriScheda = () => apri(id, giornoCtx, cambiati());   // aggiungere un passo non butta le modifiche non salvate
   const rinfresca = () => ricarica(true);
   const salva = el("button", { type: "button", class: "dx" }, "Salva");
   salva.addEventListener("click", async () => {
     if (!s.titolo.trim()) { toast("Il titolo non può essere vuoto."); return; }
-    const d = { id };
-    for (const k of Object.keys(s)) if (!uguali(s[k], orig[k])) d[k] = typeof s[k] === "string" ? s[k].trim() : s[k];
+    const d = { id, ...cambiati() };
     if (Object.keys(d).length === 1) { chiudi(); return; }
     salva.disabled = true;
     try { const r = await chiama("modifica_voce", d); chiudi(); toast(sovrappone(r) || "Salvato"); rinfresca(); }
@@ -636,15 +700,15 @@ async function apri(id, giornoCtx) {
   const azioni = [];
   if (tipo !== "impegno") {
     const fatto = el("button", { class: "invia " + (v.completata ? "chiaro" : "verde") }, v.completata ? "Riapri" : "Segna come fatto");
-    fatto.addEventListener("click", async () => { try { await chiama(v.completata ? "rimetti_da_fare" : "segna_completato", { id }); chiudi(); rinfresca(); } catch (e) { errore(e); } });
+    alTocco(fatto, async () => { await chiama(v.completata ? "rimetti_da_fare" : "segna_completato", { id }); chiudi(); toast(v.completata ? "Riaperta" : "Fatto"); rinfresca(); });
     const lav = el("button", { class: "invia chiaro" }, "Inizia a lavorarci");
-    lav.addEventListener("click", async () => { try { await chiama("lavoro", { azione: "avvia", id }); chiudi(); toast("In corso: " + v.titolo, async () => { try { await chiama("lavoro", { azione: "ferma" }); rinfresca(); } catch (e) { errore(e); } }, "Pausa"); rinfresca(); } catch (e) { errore(e); } });
+    alTocco(lav, async () => { await chiama("lavoro", { azione: "avvia", id }); chiudi(); toast("In corso: " + v.titolo, async () => { try { await chiama("lavoro", { azione: "ferma" }); rinfresca(); } catch (e) { errore(e); } }, "Pausa"); rinfresca(); });
     azioni.push(el("div", { class: "azioni" }, fatto, tipo === "quotidiana" ? null : lav));
   }
-  const extra = [];
+  const extra = []; let annot = null;
   if (tipo === "impegno" && v.ripete.length) {
     const g = giornoCtx && giornoCtx >= (v.giorno || "") ? giornoCtx : null;
-    if (g) { const b = el("button", { class: "invia chiaro" }, `Salta solo ${lungo(g).toLowerCase()}`); b.addEventListener("click", async () => { try { await chiama("salta_giorno", { id, giorno: g }); chiudi(); toast("Saltato", async () => { try { await chiama("salta_giorno", { id, giorno: g, salta: false }); rinfresca(); } catch (e) { errore(e); } }); rinfresca(); } catch (e) { errore(e); } }); extra.push(b); }
+    if (g) { const b = el("button", { class: "invia chiaro" }, `Salta solo ${lungo(g).toLowerCase()}`); alTocco(b, async () => { chiudi(); await saltaGiorno(id, g); }); extra.push(b); }
     if (v.saltati.length) {
       extra.push(el("div", { class: "et" }, "Giorni saltati (tocca per rimetterli)"),
         el("div", { class: "sc2" }, v.saltati.map(g => { const b = el("button", { type: "button" }, lungo(g)); b.addEventListener("click", async () => { try { await chiama("salta_giorno", { id, giorno: g, salta: false }); b.remove(); rinfresca(); } catch (e) { errore(e); } }); return b; })));
@@ -653,78 +717,112 @@ async function apri(id, giornoCtx) {
   if (tipo !== "impegno") {
     const a = el("textarea", { placeholder: "Dove eri rimasto?", "aria-label": "Annotazione" });
     const ab = el("button", { class: "invia chiaro" }, "Annota");
-    ab.addEventListener("click", async () => { if (!a.value.trim()) return; try { await chiama("annota_punto", { id, testo: a.value }); toast("Annotato"); apri(id, giornoCtx); } catch (e) { errore(e); } });
-    extra.push(el("div", { class: "et" }, "Dove eri rimasto"), ...v.ultime_annotazioni.map(p => el("div", { class: "sotto-riga" }, el("div", { class: "tx" }, el("b", {}, p.testo), el("small", {}, (p.quando || "").slice(0, 16).replace("T", " "))))), a, ab);
+    alTocco(ab, async () => { if (!a.value.trim()) { a.focus(); return; } await chiama("annota_punto", { id, testo: a.value }); a.value = ""; toast("Annotato"); await riapriScheda(); });
+    annot = a;
+    const quando = t => t ? new Date(t).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    extra.push(el("div", { class: "et" }, "Dove eri rimasto"), gruppoUI(v.ultime_annotazioni.map(p => el("div", { class: "rg" }, el("div", { class: "tx" }, el("b", {}, p.testo), el("small", {}, quando(p.quando))))), a), ab);
   }
-  if (tipo === "progetto") extra.unshift(...parteProgetto(v, () => apri(id, giornoCtx), rinfresca));
+  if (tipo === "progetto") extra.unshift(...parteProgetto(v, riapriScheda, rinfresca));
   const elim = el("button", { class: "invia elim" }, v.ripete.length ? "Elimina (tutte le volte)" : "Elimina");
-  elim.addEventListener("click", async () => {
-    chiudi();
-    try { await chiama("elimina", { id }); toast("Eliminato", async () => { try { await chiama("ripristina_da_archivio", { id }); toast("Ripristinato"); rinfresca(); } catch (e) { errore(e); } }); rinfresca(); }
-    catch (e) { errore(e); }
-  });
+  elim.addEventListener("click", () => { chiudi(); eliminaVoce(id, v.titolo); });
   foglio(testa(maiusc(tipo === "attivita" ? "Da fare" : tipo === "quotidiana" ? "Routine" : tipo), { nome: "Annulla", fa: chiudi }, salva), azioni, modulo(tipo, s), extra, elim);
+  sporco = () => Object.keys(cambiati()).length > 0 || !!(annot && annot.value.trim());
 }
 
 /** Passi e tempo dedicato di un progetto. */
 function parteProgetto(v, ricarica1, rinfresca) {
-  const parti = [el("div", { class: "et" }, "Passi")];
+  const parti = [el("div", { class: "et" }, "Passi")], righe = [], tempi = [];
   v.passi.forEach(p => {
     const b = el("button", { class: "spunta", "aria-label": p.fatto ? "Fatto: riapri" : "Segna come fatto", html: CHECK });
     const r = el("div", { class: "sotto-riga" + (p.fatto ? " fatta" : "") }, b, el("div", { class: "tx" }, el("b", {}, p.titolo)));
-    b.addEventListener("click", async () => { try { await chiama(p.fatto ? "rimetti_da_fare" : "segna_completato", { id: p.id }); ricarica1(); rinfresca(); } catch (e) { errore(e); } });
-    parti.push(r);
+    alTocco(b, async () => { await chiama(p.fatto ? "rimetti_da_fare" : "segna_completato", { id: p.id }); await ricarica1(); rinfresca(); });
+    righe.push(r);
   });
   const nuovoPasso = el("input", { type: "text", placeholder: "Nuovo passo…", "aria-label": "Nuovo passo" });
   const ap = el("button", { class: "invia chiaro" }, "Aggiungi passo");
-  ap.addEventListener("click", async () => { if (!nuovoPasso.value.trim()) return; try { await chiama("crea_voce", { titolo: nuovoPasso.value.trim(), tipo: "passo", progetto: v.id }); ricarica1(); rinfresca(); } catch (e) { errore(e); } });
-  parti.push(nuovoPasso, ap);
+  alTocco(ap, async () => { if (!nuovoPasso.value.trim()) { nuovoPasso.focus(); return; } await chiama("crea_voce", { titolo: nuovoPasso.value.trim(), tipo: "passo", progetto: v.id }); await ricarica1(); rinfresca(); });
+  parti.push(righe.length ? gruppoUI(righe) : null, nuovoPasso, ap);
   parti.push(el("div", { class: "et" }, "Tempo dedicato"));
   v.tempo_dedicato.forEach(t => {
     const r = el("div", { class: "sotto-riga" }, el("div", { class: "tx" }, el("b", {}, `${lungo(t.giorno)} · ${t.ora}`), el("small", {}, durata(t.durata_minuti))), el("button", { class: "mini" }, "Togli"));
-    r.querySelector("button").addEventListener("click", async () => { try { await chiama("elimina", { id: t.id }); ricarica1(); rinfresca(); } catch (e) { errore(e); } });
-    parti.push(r);
+    alTocco(r.querySelector("button"), async () => { await chiama("elimina", { id: t.id }); await ricarica1(); rinfresca(); });
+    tempi.push(r);
   });
+  if (tempi.length) parti.push(gruppoUI(tempi));
   const t = { giorno: oggi, ora: null, durata: 60 };
   const gi = el("input", { type: "date", value: t.giorno }), oi = el("input", { type: "time" }), di = el("input", { type: "number", inputmode: "numeric", value: "60", min: "1", max: "1440" });
   gi.addEventListener("change", () => { t.giorno = gi.value; }); oi.addEventListener("change", () => { t.ora = oi.value; }); di.addEventListener("input", () => { t.durata = parseInt(di.value, 10) || 0; });
   const at = el("button", { class: "invia chiaro" }, "Dedica tempo");
-  at.addEventListener("click", async () => {
+  alTocco(at, async () => {
     if (!t.giorno || !t.ora || !t.durata) { toast("Servono giorno, ora e minuti."); return; }
-    try { const r = await chiama("crea_voce", { titolo: v.titolo, tipo: "tempo", progetto: v.id, giorno: t.giorno, ora: t.ora, durata_minuti: t.durata }); toast(sovrappone(r) || "Tempo aggiunto"); ricarica1(); rinfresca(); } catch (e) { errore(e); }
+    const r = await chiama("crea_voce", { titolo: v.titolo, tipo: "tempo", progetto: v.id, giorno: t.giorno, ora: t.ora, durata_minuti: t.durata }); toast(sovrappone(r) || "Tempo aggiunto"); await ricarica1(); rinfresca();
   });
   parti.push(el("div", { class: "due" }, gi, oi, di), el("div", { class: "vuoto", style: "padding:4px 0;text-align:left" }, "giorno · ora · minuti"), at);
-  return parti;
+  return parti.filter(Boolean);
 }
 
 // ---- note, report, gruppi ------------------------------------------------------------------
 function notaForm(n) {
   const t = el("textarea", { style: "min-height:300px", "aria-label": "Nota", placeholder: "La prima riga è il titolo" }, n ? n.testo : "");
   const sv = el("button", { type: "button", class: "dx" }, "Salva");
-  sv.addEventListener("click", async () => {
-    if (!t.value.trim()) return;
-    try { await chiama("salva_nota", n ? { id: n.id, testo: t.value } : { testo: t.value }); chiudi(); toast("Nota salvata"); ricarica(); } catch (e) { errore(e); }
+  alTocco(sv, async () => {
+    if (!t.value.trim()) { t.focus(); return; }
+    await chiama("salva_nota", n ? { id: n.id, testo: t.value } : { testo: t.value }); chiudi(); toast("Nota salvata"); ricarica();
   });
   const parti = [testa(n ? "Nota" : "Nuova nota", { nome: "Annulla", fa: chiudi }, sv), gruppoUI(t)];
-  if (n) { const e1 = el("button", { class: "invia elim" }, "Elimina nota"); e1.addEventListener("click", async () => { chiudi(); try { await chiama("elimina_nota", { id: n.id }); toast("Nota eliminata"); ricarica(); } catch (e) { errore(e); } }); parti.push(e1); }
-  foglio(parti); if (!n) setTimeout(() => t.focus(), 300);
+  if (n) { const e1 = el("button", { class: "invia elim" }, "Elimina nota"); e1.addEventListener("click", () => { chiudi(); eliminaNota(n.id); }); parti.push(e1); }
+  foglio(parti); sporco = () => t.value.trim() !== (n ? n.testo.trim() : ""); if (!n) setTimeout(() => t.focus(), 300);
 }
 async function reportApri(id) {
-  try { const [r] = await chiama("leggi_report", { id }); foglio(el("h3", {}, r.titolo), el("div", { class: "nota-testo" }, r.testo || "")); } catch (e) { errore(e); }
+  try {
+    const [r] = await chiama("leggi_report", { id });
+    if (!r) { toast("Non trovo questo report."); return; }
+    const fine = el("button", { type: "button", class: "dx" }, "Fine"); fine.addEventListener("click", chiudi);
+    foglio(testa("Report", null, fine), el("h3", {}, r.titolo), gruppoUI(el("div", { class: "rap" }, formatta(r.testo || ""))));
+  } catch (e) { errore(e); }
+}
+/** Testo dei report (titoli, elenchi, tabelle, grassetto, link http). Crea solo nodi di testo: niente HTML dai dati. */
+function inRiga(t) {
+  const out = []; let i = 0, m; const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)>|]+)/g;
+  while ((m = re.exec(t))) {
+    if (m.index > i) out.push(t.slice(i, m.index));
+    if (m[1]) out.push(el("strong", {}, inRiga(m[1])));
+    else out.push(el("a", { href: m[3] || m[4], target: "_blank", rel: "noopener noreferrer" }, m[2] || m[4]));
+    i = re.lastIndex;
+  }
+  if (i < t.length) out.push(t.slice(i));
+  return out;
+}
+function formatta(testo) {
+  const out = [], r = testo.replace(/\r/g, "").split("\n"), celle = x => x.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  for (let i = 0; i < r.length; i++) {
+    const x = r[i]; let m;
+    if (!x.trim() || /^\s*(-{3,}|\*{3,})\s*$/.test(x)) continue;
+    if ((m = x.match(/^#{1,6}\s+(.*)/))) out.push(el("h4", {}, inRiga(m[1])));
+    else if (x.includes("|") && /^[\s|:-]*-[\s|:-]*$/.test(r[i + 1] || "")) {
+      const t = el("table", {}, el("tr", {}, celle(x).map(c => el("th", {}, inRiga(c)))));
+      for (i += 2; i < r.length && r[i].includes("|"); i++) t.append(el("tr", {}, celle(r[i]).map(c => el("td", {}, inRiga(c)))));
+      i--; out.push(el("div", { class: "tab" }, t));
+    } else if (/^\s*(?:[-*•]|\d+[.)])\s+/.test(x)) {
+      const u = el("ul"); for (; i < r.length && /^\s*(?:[-*•]|\d+[.)])\s+/.test(r[i]); i++) u.append(el("li", {}, inRiga(r[i].replace(/^\s*(?:[-*•]|\d+[.)])\s+/, ""))));
+      i--; out.push(u);
+    } else out.push(el("p", {}, inRiga(x)));
+  }
+  return out;
 }
 async function gruppiForm() {
   let g; try { g = await chiama("leggi_gruppi"); } catch (e) { errore(e); return; }
   const righe = g.map(x => {
     const i = el("input", { type: "text", value: x.nome, "aria-label": "Nome del gruppo" });
     const b = el("button", { class: "mini" }, "Rinomina");
-    b.addEventListener("click", async () => { if (!i.value.trim() || i.value.trim() === x.nome) return; try { await chiama("rinomina_gruppo", { id: x.id, nome: i.value }); await caricaGruppi(); toast("Rinominato"); ricarica(true); } catch (e) { errore(e); } });
-    return el("div", { class: "sotto-riga" }, i, b);
+    alTocco(b, async () => { if (!i.value.trim() || i.value.trim() === x.nome) return; await chiama("rinomina_gruppo", { id: x.id, nome: i.value }); x.nome = i.value.trim(); await caricaGruppi(); toast("Rinominato"); ricarica(true); });
+    return el("div", { class: "rg" }, i, b);
   });
   const nu = el("input", { type: "text", placeholder: "Nuovo gruppo…", "aria-label": "Nuovo gruppo" });
   const nb = el("button", { class: "invia" }, "Crea gruppo");
-  nb.addEventListener("click", async () => { if (!nu.value.trim()) return; try { await chiama("crea_gruppo", { nome: nu.value }); await caricaGruppi(); toast("Gruppo creato"); gruppiForm(); } catch (e) { errore(e); } });
+  alTocco(nb, async () => { if (!nu.value.trim()) { nu.focus(); return; } await chiama("crea_gruppo", { nome: nu.value }); await caricaGruppi(); toast("Gruppo creato"); await gruppiForm(); });
   const fine = el("button", { type: "button", class: "dx" }, "Fine"); fine.addEventListener("click", chiudi);
-  foglio(testa("Gruppi", null, fine), gruppoUI(righe.map(r => r)), gruppoUI(nu), nb);
+  foglio(testa("Gruppi", null, fine), gruppoUI(righe), gruppoUI(el("div", { class: "rg" }, nu)), nb);
 }
 async function caricaGruppi() { try { gruppiNomi = (await chiama("leggi_gruppi")).map(g => g.nome); } catch (_) {} }
 
@@ -759,12 +857,12 @@ const PAROLE_IMPEGNO = /\b(dentista|lavoro|cena|pranzo|visita|treno|volo|lezione
 function interpretaRiga(riga) {
   let t = " " + riga.replace(/^\s*(?:[-–•*·]|\d+[.)])\s*/, "") + " ", m, giorno = null, ora = null, min = null, pm = /\b(pomeriggio|sera|stasera)\b/i.test(t);
   const togli = re => { t = t.replace(re, " "); };
-  const orario = (h, mi) => { h = +h; if (pm && h < 12) h += 12; return h > 23 ? null : pad(h) + ":" + (mi || "00"); };
+  const orario = (h, mi) => { h = +h; if (pm && h < 12) h += 12; return h > 23 || +(mi || 0) > 59 ? null : pad(h) + ":" + (mi || "00"); };
   if ((m = t.match(/\bdalle?\s+(\d{1,2})(?:[:.](\d{2}))?\s+(?:alle?|a)\s+(\d{1,2})(?:[:.](\d{2}))?/i))) {
     ora = orario(m[1], m[2]); const fine = orario(m[3], m[4]);
     if (ora && fine) { const d = (+fine.slice(0, 2) * 60 + +fine.slice(3)) - (+ora.slice(0, 2) * 60 + +ora.slice(3)); if (d > 0) min = d; }
     togli(m[0]);
-  } else if ((m = t.match(/\b(?:alle|ore|h)\s*(\d{1,2})(?:[:.](\d{2}))?\b/i)) || (m = t.match(/\b(\d{1,2})[:.](\d{2})\b/))) { ora = orario(m[1], m[2]); togli(m[0]); }
+  } else if ((m = t.match(/\b(?:alle|ore|h)\s*(\d{1,2})(?:[:.](\d{2}))?\b/i)) || (m = t.match(/\b(\d{1,2})[:.](\d{2})\b(?!\s*(?:€|euro))/i))) { ora = orario(m[1], m[2]); if (ora) togli(m[0]); }
   if ((m = t.match(/\b(\d+)\s*(?:minuti|min)\b/i))) { min = +m[1]; togli(m[0]); }
   else if ((m = t.match(/\b(\d+(?:[.,]\d+)?)\s*or[ae]\b/i))) { min = Math.round(parseFloat(m[1].replace(",", ".")) * 60); togli(m[0]); }
   else if ((m = t.match(/\bmezz['’ ]?ora\b/i))) { min = 30; togli(m[0]); }
@@ -780,11 +878,14 @@ function interpretaRiga(riga) {
     let cand = iso(new Date(Date.UTC(anno, mese, +m[1])));
     if (cand < oggi) cand = iso(new Date(Date.UTC(m[2] ? anno + 1 : anno, m[2] ? mese : mese + 1, +m[1])));
     giorno = cand; togli(m[0]);
+  } else if ((m = t.match(/\b(?:il\s+|entro\s+il\s+)?(\d{1,2})\/(\d{1,2})\b/)) && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) {
+    const anno = +oggi.slice(0, 4), f = a => `${a}-${pad(m[2])}-${pad(m[1])}`; giorno = f(anno) < oggi ? f(anno + 1) : f(anno); togli(m[0]);
   } else if ((m = t.match(/\b(oggi|stasera|stamattina|stamani|stanotte)\b/i))) { giorno = oggi; togli(m[0]); }
   togli(/\b(pomeriggio|sera|mattina|mattino)\b/i); togli(/^\s*(?:ricordami di|ricordati di|ricorda di|ricordami|devo|dovrei|bisogna|aggiungi|metti|segna)\s+/i);
   let titolo = t.replace(/\s+/g, " ").trim().replace(/^(?:il|lo|la|di|a|alle|per|entro|dalle|dal)\s+/i, "").replace(/\s+(?:il|lo|la|di|a|alle|per|entro|dalle|dal|e|,)\s*$/i, "").trim();
   if (!titolo) return null;
   titolo = titolo.charAt(0).toUpperCase() + titolo.slice(1);
+  if (ora && !giorno) giorno = oggi;               // «alle 15 dentista» vuol dire oggi
   const impegno = !!(giorno && ora && PAROLE_IMPEGNO.test(titolo));
   if (impegno && !min) min = 60;
   return { titolo, tipo: impegno ? "impegno" : "attivita", giorno, ora, durata_minuti: min, note: "", avviso: "" };
@@ -807,7 +908,7 @@ function detta() {
   if (!oggi) return;
   const ta = el("textarea", { placeholder: "Parla (tasto microfono, o quello della tastiera) o scrivi. Per esempio: domani alle 15 dentista un'ora. Puoi anche incollare un elenco: una riga per ogni cosa.", style: "min-height:120px", "aria-label": "Testo dettato" });
   const out = el("div"), vai = el("button", { class: "invia" }, "Interpreta");
-  const parti = [testa("Aggiungi a voce o da testo", { nome: "Annulla", fa: chiudi }), gruppoUI(ta)];
+  const parti = [testa("A voce o scritto", { nome: "Annulla", fa: chiudi }), gruppoUI(ta)];
   if (dett) {
     const m = el("button", { class: "invia ascolto", id: "btn-mic", type: "button" }, "Tocca e parla");
     m.addEventListener("click", () => {
@@ -836,7 +937,7 @@ function detta() {
     try { await chiama("salva_nota", { testo }); chiudi(); toast("Nota salvata"); ricarica(); } catch (e) { nota.disabled = false; errore(e); }
   });
   parti.push(vai, nota, out);
-  foglio(parti);
+  foglio(parti); sporco = () => !!ta.value.trim();
 }
 function proposte(voci, out) {
   out.replaceChildren(el("div", { class: "et" }, "Controlla e conferma"));
@@ -861,14 +962,15 @@ function proposte(voci, out) {
     const manca = da.find(s => s.tipo === "impegno" && !(s.giorno && s.ora));
     if (manca) { toast(`«${manca.titolo}»: per un impegno servono giorno e ora.`); return; }
     if (!da.length) return;
-    ok.disabled = true; let fatte = 0; const avvisi = [];
+    ok.disabled = true; let fatte = 0; const avvisi = [], fallite = [];
     for (const s of da) {
       const d = { titolo: s.titolo.trim(), tipo: s.tipo };
       for (const k of ["giorno", "ora", "durata_minuti"]) if (s[k] != null) d[k] = s[k];
       if (s.note.trim()) d.note = s.note.trim();
       try { const r = await chiama("crea_voce", d); fatte++; const w = sovrappone(r); if (w) avvisi.push(s.titolo.trim() + ": " + w.replace("Attenzione: ", "")); }
-      catch (e) { avvisi.push(s.titolo.trim() + ": " + messaggioErrore(e)); }
+      catch (e) { fallite.push({ ...s, avviso: messaggioErrore(e) }); }
     }
+    if (fallite.length) { proposte(fallite, out); toast(`${fatte} aggiunte, ${fallite.length} no: correggi e riprova.`); ricarica(true); return; }
     chiudi(); toast(fatte + (fatte === 1 ? " aggiunta" : " aggiunte") + (avvisi.length ? ". " + avvisi.join(" · ") : "")); ricarica(true);
   });
   out.append(ok);
@@ -897,7 +999,7 @@ $("#gruppi").addEventListener("click", gruppiForm);
 let attesa; $("#cerca").addEventListener("input", () => { clearTimeout(attesa); attesa = setTimeout(() => cercaOra().catch(e => avviso(messaggioErrore(e))), 350); });
 $("#prec").addEventListener("click", () => { const [y, m] = meseCorrente.split("-").map(Number); meseCorrente = iso(new Date(Date.UTC(y, m - 2, 1))).slice(0, 7); giornoScelto = null; ricarica(); });
 $("#succ").addEventListener("click", () => { const [y, m] = meseCorrente.split("-").map(Number); meseCorrente = iso(new Date(Date.UTC(y, m, 1))).slice(0, 7); giornoScelto = null; ricarica(); });
-$$(".seg button").forEach(b => b.addEventListener("click", () => { notaModo = b.dataset.n; $$(".seg button").forEach(x => x.classList.toggle("on", x === b)); ricarica(); }));
+$$("#s-note .seg button").forEach(b => b.addEventListener("click", () => { notaModo = b.dataset.n; $$("#s-note .seg button").forEach(x => x.classList.toggle("on", x === b)); ricarica(); }));
 const titoli = { oggi: "Oggi", cal: "Calendario", fare: "Da fare", prog: "Progetti", note: "Note" };
 $$("nav button").forEach(b => b.addEventListener("click", () => {
   vista = b.dataset.v;
@@ -905,7 +1007,8 @@ $$("nav button").forEach(b => b.addEventListener("click", () => {
   $$(".sch").forEach(s => s.classList.toggle("on", s.id === "s-" + vista));
   $("#titolo").textContent = titoli[vista]; $("#titolo-s").textContent = titoli[vista]; $("main").scrollTop = 0; ricarica();
 }));
-document.addEventListener("visibilitychange", () => { if (!document.hidden && mcp) ricarica(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && mcp && DB.connesso()) ricarica(); });
+window.addEventListener("online", () => { if (mcp && DB.connesso()) ricarica(); });
 
 {
   const barra = $("#barra"), main = $("main");
@@ -914,11 +1017,11 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && mc
   const ptr = $("#ptr"); let y0 = null, tiro = 0;
   main.addEventListener("touchstart", e => { y0 = main.scrollTop <= 0 ? e.touches[0].clientY : null; tiro = 0; }, { passive: true });
   main.addEventListener("touchmove", e => { if (y0 == null) return; tiro = Math.max(0, e.touches[0].clientY - y0); if (tiro > 0) { ptr.style.opacity = Math.min(1, tiro / 70); ptr.style.transform = `translateY(${Math.min(tiro, 90) / 2}px) rotate(${tiro * 3}deg)`; } }, { passive: true });
-  main.addEventListener("touchend", () => { if (tiro > 70) { ptr.classList.add("gira"); ricarica(true).finally(() => ptr.classList.remove("gira")); } ptr.style.opacity = 0; ptr.style.transform = ""; y0 = null; });
+  main.addEventListener("touchend", () => { if (tiro > 70) { ptr.classList.add("gira"); ptr.style.opacity = 1; ptr.style.transform = ""; ricarica(true).finally(() => { ptr.classList.remove("gira"); ptr.style.opacity = 0; }); } else { ptr.style.opacity = 0; ptr.style.transform = ""; } y0 = null; tiro = 0; });
   const fg = $("#fg"); let s0 = null, dd = 0;
   fg.addEventListener("pointerdown", e => { const h = e.target.closest(".mani"); if (!h) return; s0 = e.clientY; dd = 0; try { h.setPointerCapture(e.pointerId); } catch (_) {} fg.style.transition = "none"; });
   fg.addEventListener("pointermove", e => { if (s0 == null) return; dd = Math.max(0, e.clientY - s0); fg.style.transform = `translateY(${dd}px)`; });
-  const fineF = () => { if (s0 == null) return; s0 = null; fg.style.transition = ""; fg.style.transform = ""; if (dd > 110) chiudi(); };
+  const fineF = () => { if (s0 == null) return; s0 = null; fg.style.transition = ""; fg.style.transform = ""; if (dd > 110) chiudiPiano(); };
   fg.addEventListener("pointerup", fineF); fg.addEventListener("pointercancel", fineF);
 }
 function mostraLogin() { $("#login").hidden = false; }
@@ -931,9 +1034,8 @@ $("#fl").addEventListener("submit", async ev => {
 async function avvia() {
   if (!DB.connesso()) { mostraLogin(); return; }
   mcp = true;
-  await caricaGruppi();
-  await ricarica(true);
-  capacita();
+  capacita(); copia.sfoltisci(60);
+  await Promise.all([caricaGruppi(), ricarica(true)]);
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 avvia();

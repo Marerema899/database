@@ -9,22 +9,44 @@
   const mem = new Map();
   const LS = {
     get(k) { try { const x = g.localStorage.getItem(k); if (x != null) return JSON.parse(x); } catch (_) {} return mem.has(k) ? mem.get(k) : null; },
-    set(k, v) { mem.set(k, v); try { g.localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+    set(k, v) {
+      mem.set(k, v); const t = JSON.stringify(v);
+      try { g.localStorage.setItem(k, t); }
+      catch (_) { // memoria piena: via le copie di lettura, l'accesso conta di più
+        try { Object.keys(g.localStorage).filter(x => x.startsWith("db:") && x !== k).forEach(x => g.localStorage.removeItem(x)); g.localStorage.setItem(k, t); } catch (_) {}
+      }
+    },
     del(k) { mem.delete(k); try { g.localStorage.removeItem(k); } catch (_) {} },
   };
   const err = (msg, code = "tool_error") => { const e = new Error(msg); e.code = code; return e; };
 
+  /** Una richiesta con un tempo massimo: con poca rete non si resta appesi. */
+  async function rete(url, o) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+    try {
+      const r = await F(url, { ...o, signal: c.signal });
+      const testo = await r.text();
+      if (r.status >= 500 || r.status === 429) throw err("Il server non risponde.", "server_unavailable");
+      let j = null; try { j = testo ? JSON.parse(testo) : null; } catch (_) {}
+      return { status: r.status, ok: r.ok, j };
+    } catch (e) { throw c.signal.aborted ? err("Il server non risponde.", "server_unavailable") : e; }
+    finally { clearTimeout(t); }
+  }
+
   // ---- accesso -------------------------------------------------------------------------------
   async function prendiSessione(corpo, tipo) {
-    const r = await F(`${URL_}/auth/v1/token?grant_type=${tipo}`, { method: "POST", headers: { apikey: CHIAVE, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const r = await rete(`${URL_}/auth/v1/token?grant_type=${tipo}`, { method: "POST", headers: { apikey: CHIAVE, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     if (!r.ok) throw err(tipo === "password" ? "Email o password non corrette." : "Accesso scaduto.", "needs_reauth");
-    const j = await r.json();
+    const j = r.j;
     LS.set("db:sess", { token: j.access_token, refresh: j.refresh_token, scade: Date.now() + (j.expires_in || 3600) * 1000 });
   }
   const sessione = () => LS.get("db:sess");
+  // Un rinnovo per volta, anche se le richieste partono insieme.
+  let rinnovo = null;
+  const rinnova = () => rinnovo ||= prendiSessione({ refresh_token: sessione()?.refresh }, "refresh_token").finally(() => { rinnovo = null; });
   async function token() {
     let s = sessione(); if (!s) throw err("Serve l'accesso.", "needs_reauth");
-    if (Date.now() > s.scade - 60000) { await prendiSessione({ refresh_token: s.refresh }, "refresh_token"); s = sessione(); }
+    if (Date.now() > s.scade - 60000) { await rinnova(); s = sessione(); }
     return s.token;
   }
   const utente = () => { const s = sessione(); if (!s) throw err("Serve l'accesso.", "needs_reauth"); return JSON.parse(atob(s.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub; };
@@ -40,13 +62,15 @@
     if (q.off != null) parti.push("offset=" + q.off);
     if (q.conflitto) parti.push("on_conflict=" + encodeURIComponent(q.conflitto));
     const prefer = [...q.prefer, q.metodo === "GET" ? null : q.ritorno ? "return=representation" : "return=minimal"].filter(Boolean).join(",");
-    const r = await F(`${URL_}/rest/v1/${q.nome}?${parti.join("&")}`, {
+    if (q.metodo !== "GET") copiaVive = null;
+    const r = await rete(`${URL_}/rest/v1/${q.nome}?${parti.join("&")}`, {
       method: q.metodo,
       headers: { apikey: CHIAVE, Authorization: "Bearer " + await token(), "Content-Type": "application/json", ...(prefer ? { Prefer: prefer } : {}) },
       body: q.corpo != null ? JSON.stringify(q.corpo) : undefined,
     });
-    if (r.status === 401 && riprova) { const s = sessione(); await prendiSessione({ refresh_token: s.refresh }, "refresh_token"); return esegui(q, false); }
-    const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (_) {}
+    if (q.metodo !== "GET") copiaVive = null;
+    if (r.status === 401) { if (!riprova) throw err("Accesso scaduto.", "needs_reauth"); await rinnova(); return esegui(q, false); }
+    const j = r.j;
     if (!r.ok) return { data: null, error: { message: (j && j.message) || "errore " + r.status } };
     return { data: j, error: null };
   }
@@ -92,7 +116,15 @@
 
   // ---- dati ---------------------------------------------------------------------------------------
   let UT = "";
-  async function vive() {
+  // Una schermata chiede le stesse voci più volte: valgono 3 secondi, e ogni modifica le azzera.
+  let copiaVive = null;
+  function vive() {
+    if (copiaVive && copiaVive.ut === UT && Date.now() - copiaVive.t < 3000) return copiaVive.p;
+    const c = copiaVive = { t: Date.now(), ut: UT, p: scarica() };
+    c.p.catch(() => { if (copiaVive === c) copiaVive = null; });
+    return c.p;
+  }
+  async function scarica() {
     const tutte = [];
     for (let da = 0; ; da += 1000) {
       const p = await esito(tabella("tasks").select("*").eq("user_id", UT).is("deleted_at", null).order("id").range(da, da + 999));
@@ -191,10 +223,12 @@
     const durata = r.minutes ?? 30;
     return tutte.filter(x => x.id !== r.id && x.at_time && !x.completed_at && quando(x, r.planned, r.planned).length && minutoDi(x.at_time) < minutoDi(r.at_time) + durata && minutoDi(r.at_time) < minutoDi(x.at_time) + (x.minutes ?? 30)).map(x => voce(x, tutte, r.planned));
   }
+  // Una routine vale come fatta solo nel giorno in cui la completi (come sul PC).
+  const fatta = r => !!r.completed_at && (r.type !== "quotidiana" || roma(new Date(r.completed_at)).giorno === roma().giorno);
   function completa(r, gs) {
     return { id: r.id, titolo: r.title, tipo: tipoPubblico(r.type), gruppo: gs.get(r.group_id), giorno: r.planned, ora: r.at_time, durata_minuti: r.minutes, scadenza: r.due,
       priorita: r.priority === 1 ? "alta" : r.priority === 3 ? "bassa" : "normale", note: r.notes ?? "", ripete: r.repeat ? [...r.repeat].map(n => GIORNI_SETT[Number(n)]) : [],
-      saltati: (r.skipped ?? "").split(" ").filter(Boolean), blocco: r.block ?? "nessuno", completata: !!r.completed_at, progetto_id: r.parent_id };
+      saltati: (r.skipped ?? "").split(" ").filter(Boolean), blocco: r.block ?? "nessuno", completata: fatta(r), progetto_id: r.parent_id };
   }
 
   // ---- gli «strumenti» che usa la pagina -----------------------------------------------------------------------
@@ -241,7 +275,7 @@
     },
     async leggi_progetti() {
       const tutte = await vive(), gs = await gruppiMappa();
-      return tutte.filter(r => r.type === "progetto" && !r.completed_at).map(p => {
+      return tutte.filter(r => r.type === "progetto" && !r.completed_at).sort((x, y) => y.created_at.localeCompare(x.created_at)).map(p => {
         const passi = tutte.filter(x => x.parent_id === p.id && x.type !== "tempo"), tempo = tutte.filter(x => x.parent_id === p.id && x.type === "tempo");
         return { id: p.id, titolo: p.title, gruppo: gs.get(p.group_id), scadenza: p.due ?? undefined, passi: passi.length, passi_fatti: passi.filter(x => x.completed_at).length, ore_dedicate: Math.round(tempo.reduce((m, x) => m + (x.minutes ?? 0), 0) / 6) / 10 };
       });
@@ -253,7 +287,7 @@
     async cerca({ testo }) {
       const parole = testo.toLowerCase().split(/\s+/), gs = await gruppiMappa();
       return (await vive()).filter(r => r.type !== "tempo" && parole.every(p => `${r.title} ${r.notes ?? ""}`.toLowerCase().includes(p))).slice(0, 30)
-        .map(r => ({ id: r.id, titolo: r.title, tipo: tipoPubblico(r.type), gruppo: gs.get(r.group_id), giorno: r.planned, ora: r.at_time, completata: !!r.completed_at }));
+        .map(r => ({ id: r.id, titolo: r.title, tipo: tipoPubblico(r.type), gruppo: gs.get(r.group_id), giorno: r.planned, ora: r.at_time, completata: fatta(r) }));
     },
     async segna_completato({ id }) {
       const r = await una(id);
@@ -272,15 +306,21 @@
       return { riaperta: r.title };
     },
     async elimina({ id }) {
-      const r = await una(id); const adesso = new Date().toISOString();
-      await esito(tabella("tasks").update({ parent_id: null, updated_at: adesso }).eq("user_id", UT).eq("parent_id", id).neq("type", "tempo"));
-      await esito(tabella("tasks").update({ deleted_at: adesso, updated_at: adesso }).eq("user_id", UT).eq("parent_id", id).eq("type", "tempo").is("completed_at", null).is("deleted_at", null));
+      const r = await una(id); const adesso = new Date().toISOString(), ids = t => (t || []).map(x => x.id);
+      await esito(tabella("sessions").update({ ended_at: adesso, updated_at: adesso }).eq("user_id", UT).eq("task_id", id).is("ended_at", null));
+      const passi = ids(await esito(tabella("tasks").update({ parent_id: null, updated_at: adesso }).eq("user_id", UT).eq("parent_id", id).neq("type", "tempo").select("id")));
+      const tempo = ids(await esito(tabella("tasks").update({ deleted_at: adesso, updated_at: adesso }).eq("user_id", UT).eq("parent_id", id).eq("type", "tempo").is("completed_at", null).is("deleted_at", null).select("id")));
+      const note = ids(await esito(tabella("notes").update({ task_id: null, updated_at: adesso }).eq("user_id", UT).eq("task_id", id).select("id")));
       await esito(tabella("tasks").update({ deleted_at: adesso, updated_at: adesso }).eq("user_id", UT).eq("id", id));
-      return { eliminato: r.title, id };
+      return { eliminato: r.title, id, prima: { passi, tempo, note } };
     },
-    async ripristina_da_archivio({ id }) {
-      const t = await esito(tabella("tasks").update({ deleted_at: null, updated_at: new Date().toISOString() }).eq("user_id", UT).eq("id", id).not("deleted_at", "is", null).select("title"));
+    async ripristina_da_archivio({ id, prima }) {
+      const adesso = new Date().toISOString();
+      const t = await esito(tabella("tasks").update({ deleted_at: null, updated_at: adesso }).eq("user_id", UT).eq("id", id).not("deleted_at", "is", null).select("title"));
       if (!t.length) throw err("Non c'è niente da ripristinare con questo id (le voci già archiviate si rimettono dal PC).");
+      for (const x of prima?.tempo ?? []) await esito(tabella("tasks").update({ deleted_at: null, updated_at: adesso }).eq("user_id", UT).eq("id", x));
+      for (const x of prima?.passi ?? []) await esito(tabella("tasks").update({ parent_id: id, updated_at: adesso }).eq("user_id", UT).eq("id", x));
+      for (const x of prima?.note ?? []) await esito(tabella("notes").update({ task_id: id, updated_at: adesso }).eq("user_id", UT).eq("id", x));
       return { ripristinato: t[0].title };
     },
     async crea_voce(d) {
@@ -362,6 +402,10 @@
       const t = await esito(tabella("notes").update({ deleted_at: adesso, updated_at: adesso }).eq("user_id", UT).eq("id", id).is("deleted_at", null).select("id"));
       if (!t.length) throw err("Non trovo questa nota.");
       return { eliminata: id };
+    },
+    async ripristina_nota({ id }) {
+      await esito(tabella("notes").update({ deleted_at: null, updated_at: new Date().toISOString() }).eq("user_id", UT).eq("id", id));
+      return { ripristinata: id };
     },
     async leggi_report({ id } = {}) {
       const q = tabella("reports").select(id ? "id,title,text,created_at" : "id,title,created_at").eq("user_id", UT).is("deleted_at", null);
