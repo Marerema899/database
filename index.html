@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Database</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Database"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><meta name="color-scheme" content="light dark"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona.svg">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><meta name="color-scheme" content="light dark"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona-180.png"><link rel="icon" type="image/png" href="icona-192.png">
 <style>
   :root { --testo:#0C0C0D; --tenue:#66666B; --linea:#E8E8EB; --bordo:#C9C9CF; --cella:#F3F3F4; --oggi:#D63A12;
           --l3:#FFE2D6; --fatto:#1B7A3D; --scaduta:#C9141F; --fisso:#EFEEF0; --fisso-b:#BCB9BE; }
@@ -136,6 +136,50 @@
   .toast { bottom:calc(env(safe-area-inset-bottom) + 78px); }
   .ptr { position:fixed; top:calc(env(safe-area-inset-top) + 56px); left:50%; margin-left:-16px; width:32px; height:32px; border-radius:50%; background:var(--sup); box-shadow:0 2px 10px #0003; display:grid; place-items:center; opacity:0; z-index:9; pointer-events:none; color:var(--oggi); font-size:18px; }
   .gruppo .vuoto { padding:16px; }
+
+  /* ---- schede in stile iOS (liste raggruppate, interruttori, tasti in alto) ---- */
+  .fg { background:var(--fondo); padding:8px 16px calc(env(safe-area-inset-bottom) + 28px); }
+  .th { position:sticky; top:0; z-index:3; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; margin:-4px -16px 8px; padding:0 12px; background:var(--fondo); }
+  .fg .th h3 { margin:0; font-size:calc(17px*var(--dt,1)); font-weight:700; text-align:center; }
+  .th button { border:0; background:none; color:var(--oggi); font-size:calc(17px*var(--dt,1)); min-height:44px; padding:0 6px; }
+  .th .sx { justify-self:start; } .th .dx { justify-self:end; font-weight:700; } .th .dx.spento { opacity:.35; }
+  .grp { background:var(--sup); border-radius:12px; margin:0 0 14px; overflow:hidden; }
+  .grp > * + * { border-top:.5px solid var(--linea); }
+  .fg .grp > input.gr-tit, .fg .grp > textarea { display:block; width:100%; border:0; border-radius:0; background:transparent; padding:13px 16px; min-height:50px; outline:none; resize:none; }
+  .fg .grp > input.gr-tit { font-size:calc(21px*var(--dt,1)); font-weight:600; }
+  .fg .grp > textarea { min-height:84px; font-size:calc(16px*var(--dt,1)); }
+  .rg { display:flex; align-items:center; gap:12px; min-height:50px; padding:6px 16px; }
+  .rg .nm { flex:1; font-size:calc(17px*var(--dt,1)); }
+  .ic { width:29px; height:29px; border-radius:7px; display:grid; place-items:center; flex:none; }
+  .ic svg { width:18px; height:18px; stroke:#fff; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .fg .rg input.pill { width:auto; min-height:34px; border:0; border-radius:8px; background:var(--cella); padding:6px 10px; font-size:calc(17px*var(--dt,1)); color:var(--testo); }
+  .fg .rg input.pill[hidden] { display:none; }
+  .fg input.ios { -webkit-appearance:none; appearance:none; width:51px; height:31px; min-height:0; padding:0; border:0; border-radius:16px; background:var(--bordo); position:relative; flex:none; transition:background .2s; }
+  .fg input.ios::after { content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; box-shadow:0 2px 4px #0004; transition:transform .25s cubic-bezier(.32,.72,0,1); }
+  .fg input.ios:checked { background:var(--fatto); } .fg input.ios:checked::after { transform:translateX(20px); }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:8px 16px 12px; scrollbar-width:none; } .chips::-webkit-scrollbar { display:none; } .chips[hidden] { display:none; }
+  .chips button { border:0; background:var(--cella); border-radius:16px; padding:6px 14px; font-size:calc(14px*var(--dt,1)); min-height:32px; white-space:nowrap; flex:none; }
+  .chips button.on { background:var(--oggi); color:#fff; }
+  .step { display:flex; background:var(--cella); border-radius:8px; overflow:hidden; flex:none; }
+  .step button { border:0; background:none; width:46px; height:34px; font-size:22px; line-height:1; color:var(--testo); } .step button + button { border-left:.5px solid var(--bordo); }
+  .val { color:var(--tenue); font-size:calc(17px*var(--dt,1)); }
+  .giorni { display:flex; justify-content:space-between; padding:6px 16px 14px; }
+  .giorni button { width:38px; height:38px; border-radius:50%; border:0; background:var(--cella); font-weight:600; color:var(--tenue); padding:0; }
+  .giorni button.on { background:var(--oggi); color:#fff; }
+  .sub { padding:4px 16px 14px; } .sub .seg { margin:0; }
+  .fg .seg, .seg { background:rgba(118,118,128,.14); }
+  .fg > .seg { margin:6px 0 14px; }
+  .seg button.on { background:var(--sup); }
+  .selw { position:relative; display:flex; align-items:center; }
+  .selw::after { content:"›"; position:absolute; right:3px; color:var(--tenue); font-size:22px; transform:rotate(90deg); pointer-events:none; }
+  .fg .selw select { -webkit-appearance:none; appearance:none; width:auto; border:0; background:transparent; color:var(--tenue); text-align:right; text-align-last:right; font-size:calc(17px*var(--dt,1)); padding:0 22px 0 8px; min-height:34px; }
+  .fg .invia { border-radius:12px; } .fg .invia.elim { border:0; background:var(--sup); margin-top:14px; }
+  .fg .invia.chiaro { background:var(--sup); }
+  .prop { border:0; background:var(--sup); border-radius:12px; }
+  .adesso div { background:var(--sup); } .adesso .pross { background:var(--l3); } .adesso .corso { background:#E4F3E9; }
+  .az .tondo, .barra .tondo, .mt .tondo { background:rgba(118,118,128,.16); }
+  .cerca { border:0; background:rgba(118,118,128,.14); }
+  @media (prefers-color-scheme: dark) { .seg button.on { background:#636366; color:#fff; } .adesso .corso { background:#12301D; } .adesso .pross { background:var(--l3); } }
 </style>
 </head>
 <body>
@@ -393,11 +437,11 @@ async function caricaNote() {
   if (notaModo === "note") {
     const n = await chiama("leggi_note");
     if (!n.length) box.append(el("div", { class: "vuoto" }, "Nessuna nota. Tocca + per scriverne una."));
-    n.forEach(x => { const [prima, ...resto] = x.testo.split("\n"); box.append(riga({ id: v.id, titolo: prima || "(senza titolo)", sotto: resto.join(" ").trim().slice(0, 90), onApri: () => notaForm(x) })); });
+    n.forEach(x => { const [prima, ...resto] = x.testo.split("\n"); box.append(riga({ titolo: prima || "(senza titolo)", sotto: resto.join(" ").trim().slice(0, 90), onApri: () => notaForm(x) })); });
   } else {
     const r = await chiama("leggi_report");
     if (!r.length) box.append(el("div", { class: "vuoto" }, "Nessun report salvato"));
-    r.forEach(x => box.append(riga({ id: v.id, titolo: x.titolo, sotto: (x.creato || "").slice(0, 10).split("-").reverse().join("/"), onApri: () => reportApri(x.id) })));
+    r.forEach(x => box.append(riga({ titolo: x.titolo, sotto: (x.creato || "").slice(0, 10).split("-").reverse().join("/"), onApri: () => reportApri(x.id) })));
   }
 }
 
@@ -451,47 +495,109 @@ function campoData(tipo, valore, onCambia, rapidi) {
   return f;
 }
 
-/** Il modulo con tutti i campi. `tipo`: attivita, impegno, quotidiana, progetto. */
+// ---- pezzi dei moduli, in stile iOS ------------------------------------------------------
+const ICONE = {
+  cal: ["#FF3B30", '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
+  ora: ["#007AFF", '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'],
+  durata: ["#8E8E93", '<path d="M7 4h10M7 20h10M8 4c0 5 8 5 8 8s-8 3-8 8M16 4c0 5-8 5-8 8s8 3 8 8"/>'],
+  rip: ["#34C759", '<path d="M17 2l3 3-3 3M20 5H8a4 4 0 0 0-4 4v1M7 22l-3-3 3-3M4 19h12a4 4 0 0 0 4-4v-1"/>'],
+  gruppo: ["#FF9500", '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
+  prio: ["#FF3B30", '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'],
+  scad: ["#AF52DE", '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
+  blocco: ["#5856D6", '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
+};
+const icona = k => { const [c, p] = ICONE[k]; return el("span", { class: "ic", style: "background:" + c, html: `<svg viewBox="0 0 24 24">${p}</svg>` }); };
+const gruppoUI = (...x) => el("div", { class: "grp" }, x.flat().filter(Boolean));
+const rg = (k, nome, ...destra) => el("div", { class: "rg" }, icona(k), el("span", { class: "nm" }, nome), ...destra.filter(Boolean));
+function segmentato(opz, valore, cb) {
+  const box = el("div", { class: "seg" });
+  opz.forEach(([v, n]) => { const b = el("button", { type: "button", class: v === valore ? "on" : "" }, n);
+    b.addEventListener("click", () => { valore = v; $$("button", box).forEach(x => x.classList.toggle("on", x === b)); cb(v); }); box.append(b); });
+  return box;
+}
+function testa(titolo, sx, dx) {
+  const h = el("div", { class: "th" });
+  if (sx) { const a = el("button", { type: "button", class: "sx" }, sx.nome); a.addEventListener("click", sx.fa); h.append(a); } else h.append(el("span"));
+  h.append(el("h3", {}, titolo), dx || el("span"));
+  return h;
+}
+/** Una riga «Data», «Ora» o «Entro il»: interruttore + selettore, e (per la data) scorciatoie. */
+function rigaQuando(k, nome, tipoInput, valore, cb, predefinito, rapidi) {
+  const inp = el("input", { type: tipoInput, class: "pill", value: valore || "", "aria-label": nome });
+  const chips = rapidi ? el("div", { class: "chips" }, rapidi.map(([n, v]) => { const b = el("button", { type: "button" }, n); b.addEventListener("click", () => { inp.value = v; cb(v); }); return b; })) : null;
+  const mostra = on => { inp.hidden = !on; if (chips) chips.hidden = !on; };
+  mostra(!!valore);
+  inp.addEventListener("change", () => cb(inp.value || null));
+  const sw = el("input", { type: "checkbox", class: "ios", "aria-label": nome, checked: !!valore });
+  sw.addEventListener("change", () => { mostra(sw.checked); if (sw.checked) { if (!inp.value) inp.value = predefinito(); cb(inp.value); } else cb(null); });
+  return [rg(k, nome, inp, sw), chips];
+}
+const PASSI_DURATA = [5, 15, 30, 45, 60, 90, 120, 180, 240];
+function rigaDurata(s) {
+  const val = el("span", { class: "val" }), chips = el("div", { class: "chips" });
+  const set = v => { s.durata_minuti = v; val.textContent = v ? durata(v) : "Nessuna"; $$("button", chips).forEach(b => b.classList.toggle("on", +b.dataset.m === v)); };
+  [5, 15, 30, 60, 90, 120, 180].forEach(m => { const b = el("button", { type: "button", "data-m": m }, durata(m)); b.addEventListener("click", () => set(s.durata_minuti === m ? null : m)); chips.append(b); });
+  const piu = el("button", { type: "button", "aria-label": "Più lungo" }, "+"), meno = el("button", { type: "button", "aria-label": "Più corto" }, "−");
+  piu.addEventListener("click", () => { const n = PASSI_DURATA.find(p => p > (s.durata_minuti || 0)); if (n) set(n); });
+  meno.addEventListener("click", () => { if (!s.durata_minuti) return; const p = [...PASSI_DURATA].reverse().find(x => x < s.durata_minuti); set(p || null); });
+  const r = rg("durata", "Durata", val, el("div", { class: "step" }, meno, piu));
+  set(s.durata_minuti ?? null);
+  return [r, chips];
+}
+const oraProssima = () => pad((new Date().getHours() + 1) % 24) + ":00";
+
+/** Il modulo con tutti i campi, a liste raggruppate. `tipo`: attivita, impegno, quotidiana, progetto. */
 function modulo(tipo, s) {
   const f = document.createDocumentFragment();
-  const t = el("input", { type: "text", class: "gr-tit", placeholder: tipo === "impegno" ? "Titolo dell'impegno" : "Titolo", value: s.titolo || "", "aria-label": "Titolo" });
+  const t = el("input", { type: "text", class: "gr-tit", placeholder: tipo === "impegno" ? "Titolo dell'impegno" : "Titolo", value: s.titolo || "", "aria-label": "Titolo", enterkeyhint: "done" });
   t.addEventListener("input", () => { s.titolo = t.value; });
-  f.append(t);
-  const campo = (nome, ...x) => f.append(el("div", { class: "et" }, nome), ...x);
+  const nt = el("textarea", { placeholder: "Note: come farlo, link, numeri…", "aria-label": "Note" }, s.note || "");
+  nt.addEventListener("input", () => { s.note = nt.value; });
+  f.append(gruppoUI(t, nt));
   if (tipo === "attivita" || tipo === "impegno") {
-    campo(tipo === "impegno" ? "Giorno (da quando parte)" : "Giorno", campoData("date", s.giorno, v => { s.giorno = v; }, [["Oggi", oggi], ["Domani", piuGiorni(oggi, 1)], ["Senza data", null]]));
+    const rapidi = [["Oggi", oggi], ["Domani", piuGiorni(oggi, 1)], ["Fra una settimana", piuGiorni(oggi, 7)]];
+    f.append(gruppoUI(
+      rigaQuando("cal", "Data", "date", s.giorno, v => { s.giorno = v; }, () => oggi, rapidi),
+      rigaQuando("ora", "Ora", "time", s.ora, v => { s.ora = v; }, oraProssima),
+      rigaDurata(s)));
+  } else if (tipo === "quotidiana") {
+    f.append(gruppoUI(rigaQuando("ora", "Avviso alle", "time", s.ora, v => { s.ora = v; }, oraProssima)));
   }
-  if (tipo !== "progetto") campo(tipo === "quotidiana" ? "Ora dell'avviso" : "Ora", campoData("time", s.ora, v => { s.ora = v; }));
-  if (tipo === "attivita" || tipo === "impegno") {
-    const n = el("input", { type: "number", inputmode: "numeric", min: "1", max: "1440", placeholder: "minuti", value: s.durata_minuti ?? "" });
-    n.addEventListener("input", () => { s.durata_minuti = n.value ? Math.max(1, Math.min(1440, parseInt(n.value, 10))) : null; });
-    const rap = el("div", { class: "sc2 sotto" }, [5, 15, 30, 60, 90, 120, 180].map(m => { const b = el("button", { type: "button" }, durata(m)); b.addEventListener("click", () => { n.value = m; s.durata_minuti = m; }); return b; }));
-    campo("Quanto dura (minuti)", n, rap);
+  if (tipo === "impegno") {
+    f.append(gruppoUI(rg("rip", "Si ripete ogni settimana"),
+      el("div", { class: "giorni" }, SETT.map((g, i) => { const b = el("button", { type: "button", class: s.ripete.includes(g) ? "on" : "", "aria-label": g }, "LMMGVSD"[i]);
+        b.addEventListener("click", () => { const k = s.ripete.indexOf(g); k >= 0 ? s.ripete.splice(k, 1) : s.ripete.push(g); b.classList.toggle("on"); }); return b; }))));
   }
-  if (tipo === "impegno") campo("Si ripete ogni settimana", scelte(SETT.map(g => [g, g[0].toUpperCase() + g.slice(1)]), s.ripete, () => {}, { multi: true }));
-  if (tipo === "attivita" || tipo === "progetto") campo("Entro il", campoData("date", s.scadenza, v => { s.scadenza = v; }));
-  if (tipo === "attivita" || tipo === "progetto") campo("Priorità", scelte([["alta", "Alta"], ["normale", "Normale"], ["bassa", "Bassa"]], s.priorita, v => { s.priorita = v; }));
-  if (tipo === "attivita") campo("Blocca (serve l'ora)", scelte([["nessuno", "Niente"], ["claude", "Claude"], ["pc", "Tutto il PC"]], s.blocco, v => { s.blocco = v; }));
+  if (tipo === "attivita" || tipo === "progetto") {
+    f.append(gruppoUI(
+      rigaQuando("scad", "Entro il", "date", s.scadenza, v => { s.scadenza = v; }, () => piuGiorni(oggi, 7)),
+      rg("prio", "Priorità"),
+      el("div", { class: "sub" }, segmentato([["alta", "Alta"], ["normale", "Normale"], ["bassa", "Bassa"]], s.priorita, v => { s.priorita = v; }))));
+  }
+  if (tipo === "attivita") {
+    f.append(gruppoUI(rg("blocco", "Blocca mentre lavori (serve l'ora)"),
+      el("div", { class: "sub" }, segmentato([["nessuno", "Niente"], ["claude", "Claude"], ["pc", "Tutto il PC"]], s.blocco, v => { s.blocco = v; }))));
+  }
   const nomi = gruppiNomi.includes(s.gruppo) || !s.gruppo ? gruppiNomi : [...gruppiNomi, s.gruppo];
   const sel = el("select", { "aria-label": "Gruppo" }, nomi.map(n => el("option", { value: n, selected: n === s.gruppo }, n)));
   sel.addEventListener("change", () => { s.gruppo = sel.value; });
-  campo("Gruppo", sel);
-  const nt = el("textarea", { placeholder: "Come farlo, link, numeri…", "aria-label": "Note" }, s.note || "");
-  nt.addEventListener("input", () => { s.note = nt.value; });
-  campo("Note", nt);
+  f.append(gruppoUI(rg("gruppo", "Gruppo", el("span", { class: "selw" }, sel))));
   return f;
 }
 
-const vuota = tipo => ({ titolo: "", gruppo: tipo === "impegno" ? "impegni" : "Da fare", giorno: null, ora: null, durata_minuti: null, scadenza: null, priorita: "normale", note: "", ripete: [], blocco: "nessuno" });
+const vuota = tipo => ({ titolo: "", gruppo: tipo === "impegno" ? "impegni" : "Da fare", giorno: tipo === "impegno" ? oggi : null, ora: tipo === "impegno" ? oraProssima() : null,
+  durata_minuti: tipo === "impegno" ? 60 : null, scadenza: null, priorita: "normale", note: "", ripete: [], blocco: "nessuno" });
 
 function nuovo() {
   let tipo = "attivita", s = vuota(tipo), passi = "";
-  const corpo = el("div"), invia = el("button", { class: "invia" }, "Aggiungi");
+  const corpo = el("div"), invia = el("button", { type: "button", class: "dx spento" }, "Aggiungi");
   const disegna = () => {
     corpo.replaceChildren(modulo(tipo, s));
-    if (tipo === "progetto") { const p = el("textarea", { placeholder: "Un passo per riga (facoltativo)", "aria-label": "Passi" }, passi); p.addEventListener("input", () => { passi = p.value; }); corpo.append(el("div", { class: "et" }, "Passi"), p); }
+    if (tipo === "progetto") { const p = el("textarea", { placeholder: "Un passo per riga (facoltativo)", "aria-label": "Passi" }, passi); p.addEventListener("input", () => { passi = p.value; }); corpo.append(el("div", { class: "et" }, "Passi"), gruppoUI(p)); }
+    invia.classList.toggle("spento", !s.titolo.trim());
   };
-  const cambiaTipo = v => { const vecchio = s; tipo = v; s = { ...vuota(v), titolo: vecchio.titolo, note: vecchio.note, giorno: v === "impegno" || v === "attivita" ? vecchio.giorno : null }; disegna(); };
+  corpo.addEventListener("input", () => invia.classList.toggle("spento", !s.titolo.trim()));
+  const cambiaTipo = v => { const vecchio = s; tipo = v; s = { ...vuota(v), titolo: vecchio.titolo, note: vecchio.note }; if (v === "attivita" || (v === "impegno" && vecchio.giorno)) s.giorno = vecchio.giorno || s.giorno; disegna(); };
   invia.addEventListener("click", async () => {
     if (!s.titolo.trim()) { $(".gr-tit", corpo).focus(); return; }
     const d = { titolo: s.titolo.trim(), tipo, gruppo: s.gruppo };
@@ -505,8 +611,8 @@ function nuovo() {
     try { const r = await chiama("crea_voce", d); chiudi(); toast(sovrappone(r) || "Aggiunto"); ricarica(true); }
     catch (e) { invia.disabled = false; errore(e); }
   });
-  foglio(el("h3", {}, "Nuovo"),
-    scelte([["attivita", "Da fare"], ["impegno", "Impegno"], ["quotidiana", "Routine"], ["progetto", "Progetto"]], tipo, cambiaTipo), corpo, invia);
+  foglio(testa("Nuovo", { nome: "Annulla", fa: chiudi }, invia),
+    segmentato([["attivita", "Da fare"], ["impegno", "Impegno"], ["quotidiana", "Routine"], ["progetto", "Progetto"]], tipo, cambiaTipo), corpo);
   disegna();
 }
 
@@ -517,7 +623,7 @@ async function apri(id, giornoCtx) {
     priorita: v.priorita, note: v.note || "", ripete: [...v.ripete], blocco: v.blocco };
   const orig = JSON.parse(JSON.stringify(s));
   const rinfresca = () => ricarica(true);
-  const salva = el("button", { class: "invia" }, "Salva le modifiche");
+  const salva = el("button", { type: "button", class: "dx" }, "Salva");
   salva.addEventListener("click", async () => {
     if (!s.titolo.trim()) { toast("Il titolo non può essere vuoto."); return; }
     const d = { id };
@@ -557,7 +663,7 @@ async function apri(id, giornoCtx) {
     try { await chiama("elimina", { id }); toast("Eliminato", async () => { try { await chiama("ripristina_da_archivio", { id }); toast("Ripristinato"); rinfresca(); } catch (e) { errore(e); } }); rinfresca(); }
     catch (e) { errore(e); }
   });
-  foglio(el("h3", {}, maiusc(tipo === "attivita" ? "Da fare" : tipo === "quotidiana" ? "Routine" : tipo)), azioni, modulo(tipo, s), salva, extra, elim);
+  foglio(testa(maiusc(tipo === "attivita" ? "Da fare" : tipo === "quotidiana" ? "Routine" : tipo), { nome: "Annulla", fa: chiudi }, salva), azioni, modulo(tipo, s), extra, elim);
 }
 
 /** Passi e tempo dedicato di un progetto. */
@@ -593,13 +699,13 @@ function parteProgetto(v, ricarica1, rinfresca) {
 
 // ---- note, report, gruppi ------------------------------------------------------------------
 function notaForm(n) {
-  const t = el("textarea", { style: "min-height:260px", "aria-label": "Nota", placeholder: "La prima riga è il titolo" }, n ? n.testo : "");
-  const sv = el("button", { class: "invia" }, "Salva");
+  const t = el("textarea", { style: "min-height:300px", "aria-label": "Nota", placeholder: "La prima riga è il titolo" }, n ? n.testo : "");
+  const sv = el("button", { type: "button", class: "dx" }, "Salva");
   sv.addEventListener("click", async () => {
     if (!t.value.trim()) return;
     try { await chiama("salva_nota", n ? { id: n.id, testo: t.value } : { testo: t.value }); chiudi(); toast("Nota salvata"); ricarica(); } catch (e) { errore(e); }
   });
-  const parti = [el("h3", {}, n ? "Nota" : "Nuova nota"), t, sv];
+  const parti = [testa(n ? "Nota" : "Nuova nota", { nome: "Annulla", fa: chiudi }, sv), gruppoUI(t)];
   if (n) { const e1 = el("button", { class: "invia elim" }, "Elimina nota"); e1.addEventListener("click", async () => { chiudi(); try { await chiama("elimina_nota", { id: n.id }); toast("Nota eliminata"); ricarica(); } catch (e) { errore(e); } }); parti.push(e1); }
   foglio(parti); if (!n) setTimeout(() => t.focus(), 300);
 }
@@ -617,7 +723,8 @@ async function gruppiForm() {
   const nu = el("input", { type: "text", placeholder: "Nuovo gruppo…", "aria-label": "Nuovo gruppo" });
   const nb = el("button", { class: "invia" }, "Crea gruppo");
   nb.addEventListener("click", async () => { if (!nu.value.trim()) return; try { await chiama("crea_gruppo", { nome: nu.value }); await caricaGruppi(); toast("Gruppo creato"); gruppiForm(); } catch (e) { errore(e); } });
-  foglio(el("h3", {}, "Gruppi"), righe, nu, nb);
+  const fine = el("button", { type: "button", class: "dx" }, "Fine"); fine.addEventListener("click", chiudi);
+  foglio(testa("Gruppi", null, fine), gruppoUI(righe.map(r => r)), gruppoUI(nu), nb);
 }
 async function caricaGruppi() { try { gruppiNomi = (await chiama("leggi_gruppi")).map(g => g.nome); } catch (_) {} }
 
@@ -700,7 +807,7 @@ function detta() {
   if (!oggi) return;
   const ta = el("textarea", { placeholder: "Parla (tasto microfono, o quello della tastiera) o scrivi. Per esempio: domani alle 15 dentista un'ora. Puoi anche incollare un elenco: una riga per ogni cosa.", style: "min-height:120px", "aria-label": "Testo dettato" });
   const out = el("div"), vai = el("button", { class: "invia" }, "Interpreta");
-  const parti = [el("h3", {}, "Aggiungi a voce o da testo"), ta];
+  const parti = [testa("Aggiungi a voce o da testo", { nome: "Annulla", fa: chiudi }), gruppoUI(ta)];
   if (dett) {
     const m = el("button", { class: "invia ascolto", id: "btn-mic", type: "button" }, "Tocca e parla");
     m.addEventListener("click", () => {
@@ -721,7 +828,7 @@ function detta() {
     } catch (e) { out.append(el("div", { class: "vuoto" }, "Non riesco a leggere il testo. Riprova.")); }
     vai.disabled = false; vai.textContent = "Interpreta";
   });
-  const nota = el("button", { class: "invia", style: "background:transparent;color:var(--oggi);border:1px solid var(--oggi);margin-top:8px" }, "Salva come nota");
+  const nota = el("button", { class: "invia chiaro", style: "color:var(--oggi);margin-top:8px" }, "Salva come nota");
   nota.addEventListener("click", async () => {
     if (ascoltando && dett) await dett.stop().catch(() => {});
     const testo = ta.value.trim(); if (!testo) { ta.focus(); return; }
