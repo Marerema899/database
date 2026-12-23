@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Database</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Database"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#ffffff"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona.svg">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><meta name="color-scheme" content="light dark"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icona.svg">
 <style>
   :root { --testo:#0C0C0D; --tenue:#66666B; --linea:#E8E8EB; --bordo:#C9C9CF; --cella:#F3F3F4; --oggi:#D63A12;
           --l3:#FFE2D6; --fatto:#1B7A3D; --scaduta:#C9141F; --fisso:#EFEEF0; --fisso-b:#BCB9BE; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; height:100%; background:#fff; color:var(--testo); font:16px/1.35 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
+  html,body { margin:0; height:100%; background:var(--fondo); color:var(--testo); font:16px/1.35 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
   body { display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
   button, input, select, textarea { font:inherit; color:inherit; }
   header { padding:calc(env(safe-area-inset-top) + 10px) 20px 6px; display:flex; align-items:flex-end; gap:8px; }
   header > div { flex:1; min-width:0; }
-  .data { font-size:13px; color:var(--tenue); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
-  h1 { margin:2px 0 0; font-size:32px; letter-spacing:-.02em; line-height:1.1; }
-  .tondo { border:0; background:var(--cella); width:40px; height:40px; border-radius:50%; font-size:19px; flex:none; }
+  .data { font-size:calc(13px*var(--dt,1)); color:var(--tenue); font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+  h1 { margin:2px 0 0; font-size:calc(32px*var(--dt,1)); letter-spacing:-.02em; line-height:1.1; }
+  .tondo { border:0; background:var(--cella); width:40px; height:40px; border-radius:50%; font-size:calc(19px*var(--dt,1)); flex:none; }
   .mic { background:var(--oggi); color:#fff; display:grid; place-items:center; } .mic[hidden] { display:none; }
   .prop { border:1px solid var(--linea); border-radius:14px; padding:12px; margin-top:10px; } .prop.no { opacity:.45; }
   .prop .due { margin-top:8px; } .prop .riga1 { display:flex; gap:10px; align-items:center; } .prop .riga1 input[type=text] { flex:1; }
@@ -26,68 +26,68 @@
   .gira { animation:gira .8s linear infinite; } @keyframes gira { to { transform:rotate(360deg); } }
   main { flex:1; overflow-y:auto; padding:0 16px 150px; -webkit-overflow-scrolling:touch; }
   .sch { display:none; } .sch.on { display:block; }
-  .avviso { background:#FFF1EC; border:1px solid #F5C4B0; color:#7A2A0C; border-radius:14px; padding:12px 14px; margin:12px 0; font-size:15px; }
+  .avviso { background:#FFF1EC; border:1px solid #F5C4B0; color:#7A2A0C; border-radius:14px; padding:12px 14px; margin:12px 0; font-size:calc(15px*var(--dt,1)); }
   .adesso { display:flex; gap:10px; margin:8px 0 6px; }
   .adesso div { flex:1; background:var(--cella); border-radius:14px; padding:10px 12px; min-width:0; }
-  .adesso small { display:block; font-size:11px; color:var(--tenue); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
-  .adesso b { display:block; margin-top:2px; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .adesso small { display:block; font-size:calc(11px*var(--dt,1)); color:var(--tenue); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+  .adesso b { display:block; margin-top:2px; font-size:calc(15px*var(--dt,1)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .adesso .pross { background:var(--l3); } .adesso .pross small { color:#9A2C0C; }
   .adesso .corso { background:#E4F3E9; } .adesso .corso small { color:#1B6B37; }
-  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--tenue); margin:20px 4px 8px; display:flex; justify-content:space-between; align-items:center; }
+  h2 { font-size:calc(13px*var(--dt,1)); text-transform:uppercase; letter-spacing:.05em; color:var(--tenue); margin:20px 4px 8px; display:flex; justify-content:space-between; align-items:center; }
   h2 span { text-transform:none; letter-spacing:0; font-weight:500; }
-  .riga { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--linea); border-radius:14px; padding:11px 14px; margin-bottom:8px; min-height:54px; width:100%; text-align:left; }
-  .ora { width:48px; flex:none; font-variant-numeric:tabular-nums; font-size:14px; font-weight:600; }
-  .ora small { display:block; color:var(--tenue); font-weight:500; font-size:11px; }
-  .tx { flex:1; min-width:0; } .tx b { display:block; font-weight:600; overflow-wrap:anywhere; } .tx small { color:var(--tenue); font-size:13px; display:block; overflow-wrap:anywhere; }
+  .riga { display:flex; align-items:center; gap:12px; background:var(--sup); border:1px solid var(--linea); border-radius:14px; padding:11px 14px; margin-bottom:8px; min-height:54px; width:100%; text-align:left; }
+  .ora { width:48px; flex:none; font-variant-numeric:tabular-nums; font-size:calc(14px*var(--dt,1)); font-weight:600; }
+  .ora small { display:block; color:var(--tenue); font-weight:500; font-size:calc(11px*var(--dt,1)); }
+  .tx { flex:1; min-width:0; } .tx b { display:block; font-weight:600; overflow-wrap:anywhere; } .tx small { color:var(--tenue); font-size:calc(13px*var(--dt,1)); display:block; overflow-wrap:anywhere; }
   .imp { border-left:4px solid var(--testo); } .imp.fisso { background:var(--fisso); border-color:var(--fisso-b); border-left-color:var(--testo); }
   .rou { border-style:dashed; } .ind .tx small { color:var(--scaduta); font-weight:600; }
-  .spunta { width:30px; height:30px; flex:none; border-radius:50%; border:2px solid var(--bordo); background:#fff; display:grid; place-items:center; padding:0; }
+  .spunta { width:30px; height:30px; flex:none; border-radius:50%; border:2px solid var(--bordo); background:var(--sup); display:grid; place-items:center; padding:0; }
   .spunta svg { width:14px; height:14px; stroke:#fff; stroke-width:3; fill:none; opacity:0; }
   .fatta .spunta { background:var(--fatto); border-color:var(--fatto); } .fatta .spunta svg { opacity:1; }
   .fatta .tx b { text-decoration:line-through; color:var(--tenue); font-weight:500; }
-  .vuoto { color:var(--tenue); text-align:center; font-size:14px; padding:18px 0; }
+  .vuoto { color:var(--tenue); text-align:center; font-size:calc(14px*var(--dt,1)); padding:18px 0; }
   .mt { display:flex; align-items:center; justify-content:space-between; margin:8px 2px 0; }
-  .mt b { font-size:20px; } .mt button { margin-left:8px; }
+  .mt b { font-size:calc(20px*var(--dt,1)); } .mt button { margin-left:8px; }
   .mese { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center; margin:8px 0 2px; }
-  .mese .n { font-size:11px; color:var(--tenue); font-weight:700; padding:6px 0; }
+  .mese .n { font-size:calc(11px*var(--dt,1)); color:var(--tenue); font-weight:700; padding:6px 0; }
   .mese button { border:0; background:none; height:46px; border-radius:12px; position:relative; }
   .mese button.oggi { color:var(--oggi); font-weight:800; } .mese button.sc { background:var(--testo); color:#fff; }
   .mese .p { position:absolute; left:0; right:0; bottom:5px; display:flex; justify-content:center; }
-  .mese .p i { width:5px; height:5px; border-radius:50%; background:var(--tenue); } .mese .sc .p i { background:#fff; }
+  .mese .p i { width:5px; height:5px; border-radius:50%; background:var(--tenue); } .mese .sc .p i { background:var(--sup); }
   .gr { display:flex; align-items:center; gap:10px; padding:16px 4px 8px; } .gr i { width:10px; height:10px; border-radius:3px; flex:none; }
   .gr b { flex:1; } .gr small { color:var(--tenue); }
   .cerca { width:100%; border:1px solid var(--linea); background:var(--cella); border-radius:12px; padding:11px 14px; margin:0; outline:none; }
   .barra { display:flex; gap:8px; margin:8px 0 0; } .barra .cerca { flex:1; min-width:0; }
   .seg { display:flex; background:var(--cella); border-radius:12px; padding:3px; margin:8px 0 4px; }
   .seg button { flex:1; border:0; background:none; padding:8px; border-radius:10px; font-weight:600; color:var(--tenue); }
-  .seg button.on { background:#fff; color:var(--testo); box-shadow:0 1px 3px #0002; }
+  .seg button.on { background:var(--sup); color:var(--testo); box-shadow:0 1px 3px #0002; }
   .bar { height:6px; background:var(--cella); border-radius:3px; margin-top:6px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--oggi); }
-  nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:#fffffff2; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--nav); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
         border-top:1px solid var(--linea); padding:6px 4px calc(env(safe-area-inset-bottom) + 8px); }
-  nav button { flex:1; border:0; background:none; padding:6px 0 2px; font-size:10.5px; color:var(--tenue); font-weight:600; display:grid; justify-items:center; gap:2px; }
+  nav button { flex:1; border:0; background:none; padding:6px 0 2px; font-size:calc(10.5px*var(--dt,1)); color:var(--tenue); font-weight:600; display:grid; justify-items:center; gap:2px; }
   nav svg { width:25px; height:25px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   nav button.on { color:var(--oggi); }
-  .piu { position:fixed; right:18px; bottom:calc(env(safe-area-inset-bottom) + 84px); width:58px; height:58px; border-radius:50%; border:0; background:var(--testo); color:#fff; font-size:32px; line-height:1; box-shadow:0 6px 18px #0004; }
+  .piu { position:fixed; right:18px; bottom:calc(env(safe-area-inset-bottom) + 84px); width:58px; height:58px; border-radius:50%; border:0; background:var(--testo); color:#fff; font-size:calc(32px*var(--dt,1)); line-height:1; box-shadow:0 6px 18px #0004; }
   .vel { position:fixed; inset:0; background:#0006; opacity:0; pointer-events:none; transition:.2s; }
-  .fg { position:fixed; left:0; right:0; bottom:0; background:#fff; border-radius:22px 22px 0 0; padding:10px 18px calc(env(safe-area-inset-bottom) + 20px); transform:translateY(105%); transition:.25s; max-height:92dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .fg { position:fixed; left:0; right:0; bottom:0; background:var(--sup); border-radius:22px 22px 0 0; padding:10px 18px calc(env(safe-area-inset-bottom) + 20px); transform:translateY(105%); transition:.25s; max-height:92dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .aperto .vel { opacity:1; pointer-events:auto; } .aperto .fg { transform:none; }
   .mani { width:40px; height:5px; background:var(--bordo); border-radius:3px; margin:0 auto 12px; }
-  .fg h3 { margin:2px 0 6px; font-size:22px; }
-  .fg input[type=text], .fg textarea, .fg select, .fg input[type=number], .fg input[type=date], .fg input[type=time] { width:100%; font-size:17px; border:1px solid var(--bordo); border-radius:10px; padding:10px 12px; background:#fff; outline:none; min-height:44px; }
-  .fg input.gr-tit { font-size:20px; border:0; border-bottom:1px solid var(--linea); border-radius:0; padding:8px 0 12px; }
+  .fg h3 { margin:2px 0 6px; font-size:calc(22px*var(--dt,1)); }
+  .fg input[type=text], .fg textarea, .fg select, .fg input[type=number], .fg input[type=date], .fg input[type=time] { width:100%; font-size:calc(17px*var(--dt,1)); border:1px solid var(--bordo); border-radius:10px; padding:10px 12px; background:var(--sup); outline:none; min-height:44px; }
+  .fg input.gr-tit { font-size:calc(20px*var(--dt,1)); border:0; border-bottom:1px solid var(--linea); border-radius:0; padding:8px 0 12px; }
   .fg textarea { min-height:90px; resize:vertical; }
-  .et { font-size:12px; color:var(--tenue); font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin:14px 0 6px; }
+  .et { font-size:calc(12px*var(--dt,1)); color:var(--tenue); font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin:14px 0 6px; }
   .sc2 { display:flex; gap:8px; flex-wrap:wrap; } .sc2.sotto { margin-top:8px; }
-  .sc2 button { border:1px solid var(--bordo); background:#fff; border-radius:20px; padding:8px 14px; font-size:14px; min-height:38px; }
+  .sc2 button { border:1px solid var(--bordo); background:var(--sup); border-radius:20px; padding:8px 14px; font-size:calc(14px*var(--dt,1)); min-height:38px; }
   .sc2 button.on { background:var(--testo); color:#fff; border-color:var(--testo); }
-  .due { display:flex; gap:8px; align-items:center; } .due > * { flex:1; min-width:0; } .due .x { flex:none; width:44px; height:44px; border:1px solid var(--bordo); background:#fff; border-radius:10px; }
+  .due { display:flex; gap:8px; align-items:center; } .due > * { flex:1; min-width:0; } .due .x { flex:none; width:44px; height:44px; border:1px solid var(--bordo); background:var(--sup); border-radius:10px; }
   .invia { width:100%; margin-top:16px; border:0; background:var(--oggi); color:#fff; font-weight:700; padding:14px; border-radius:14px; min-height:48px; }
-  .invia:disabled { opacity:.5; } .invia.chiaro { background:var(--cella); color:var(--testo); } .invia.elim { background:#fff; color:var(--scaduta); border:1px solid #F0B8BC; } .invia.verde { background:var(--fatto); }
+  .invia:disabled { opacity:.5; } .invia.chiaro { background:var(--cella); color:var(--testo); } .invia.elim { background:var(--sup); color:var(--scaduta); border:1px solid #F0B8BC; } .invia.verde { background:var(--fatto); }
   .azioni { display:flex; gap:8px; } .azioni .invia { margin-top:10px; }
-  .mini { border:1px solid var(--bordo); background:#fff; border-radius:10px; padding:8px 12px; font-size:14px; min-height:38px; flex:none; }
+  .mini { border:1px solid var(--bordo); background:var(--sup); border-radius:10px; padding:8px 12px; font-size:calc(14px*var(--dt,1)); min-height:38px; flex:none; }
   .sotto-riga { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--linea); } .sotto-riga:last-child { border:0; }
   .sotto-riga .tx b { font-weight:500; } .sotto-riga.fatta .tx b { text-decoration:line-through; color:var(--tenue); }
-  .nota-testo { white-space:pre-wrap; overflow-wrap:anywhere; font-size:16px; line-height:1.5; }
+  .nota-testo { white-space:pre-wrap; overflow-wrap:anywhere; font-size:calc(16px*var(--dt,1)); line-height:1.5; }
   /* Risposta al tocco: ogni tasto e ogni riga si scurisce e si stringe appena li tocchi */
   button, .riga, .gr, [role=button] { touch-action:manipulation; transition:transform .12s, background-color .12s, opacity .12s; }
   .premuto { transform:scale(.96); opacity:.7; }
@@ -97,20 +97,52 @@
   .invia.premuto { transform:scale(.97); opacity:.8; }
   .piu.premuto { transform:scale(.9); opacity:1; }
   .attesa { opacity:.55; pointer-events:none; }
-  .login { position:fixed; inset:0; background:#fff; z-index:30; display:grid; place-items:center; padding:24px; } .login[hidden] { display:none; }
-  .login form { width:100%; max-width:380px; display:grid; gap:12px; } .login h1 { font-size:34px; } .login p { margin:0; color:var(--tenue); }
-  .login input { width:100%; font-size:17px; border:1px solid var(--bordo); border-radius:10px; padding:10px 12px; background:#fff; outline:none; min-height:48px; }
+  .login { position:fixed; inset:0; background:var(--sup); z-index:30; display:grid; place-items:center; padding:24px; } .login[hidden] { display:none; }
+  .login form { width:100%; max-width:380px; display:grid; gap:12px; } .login h1 { font-size:calc(34px*var(--dt,1)); } .login p { margin:0; color:var(--tenue); }
+  .login input { width:100%; font-size:calc(17px*var(--dt,1)); border:1px solid var(--bordo); border-radius:10px; padding:10px 12px; background:var(--sup); outline:none; min-height:48px; }
   .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 160px); background:#0C0C0D; color:#fff; border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:12px; opacity:0; pointer-events:none; transform:translateY(20px); transition:.25s; z-index:5; }
-  .toast.on { opacity:1; pointer-events:auto; transform:none; } .toast span { flex:1; font-size:15px; } .toast button { border:0; background:none; color:#FFB59C; font-weight:700; }
+  .toast.on { opacity:1; pointer-events:auto; transform:none; } .toast span { flex:1; font-size:calc(15px*var(--dt,1)); } .toast button { border:0; background:none; color:#FFB59C; font-weight:700; }
+
+  /* ---- aspetto e gesti da app iPhone ---- */
+  :root { --fondo:#F2F2F7; --sup:#fff; --nav:rgba(249,249,249,.86); --dt:1; }
+  @media (prefers-color-scheme: dark) { :root { --testo:#F5F5F7; --tenue:#9A9AA1; --linea:#38383A; --bordo:#58585C; --cella:#2C2C2E; --oggi:#FF6A3D; --l3:#4A2417; --fatto:#30D158; --scaduta:#FF6961; --fisso:#2C2C2E; --fisso-b:#48484A; --fondo:#000; --sup:#1C1C1E; --nav:rgba(28,28,30,.86); }
+    .adesso .corso { background:#12301D; } .adesso .corso small { color:#5FD58B; } .adesso .pross small { color:#FFAA8C; }
+    .avviso { background:#3A1F14; border-color:#6B3320; color:#FFD2C2; } .invia.elim { border-color:#6B2A2D; } .mese button.sc { background:#F5F5F7; color:#000; } .mese .sc .p i { background:#000; } }
+  html { -webkit-text-size-adjust:100%; }
+  header#barra { position:fixed; top:0; left:0; right:0; z-index:10; height:calc(env(safe-area-inset-top) + 48px); padding:env(safe-area-inset-top) 14px 0 16px; display:flex; align-items:center; background:transparent; border-bottom:.5px solid transparent; transition:background .2s, border-color .2s; }
+  header#barra.sc { background:var(--nav); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); border-bottom-color:var(--linea); }
+  .ts { position:absolute; left:80px; right:80px; top:env(safe-area-inset-top); height:48px; line-height:48px; text-align:center; font-weight:600; font-size:calc(17px*var(--dt,1)); opacity:0; transition:opacity .15s; pointer-events:none; }
+  header#barra.sc .ts { opacity:1; }
+  .az { margin-left:auto; display:flex; gap:10px; position:relative; }
+  .az .tondo { width:36px; height:36px; font-size:calc(20px*var(--dt,1)); background:var(--cella); }
+  .az #mic { background:var(--cella); color:var(--oggi); } .az #piu { background:var(--oggi); color:#fff; font-size:calc(26px*var(--dt,1)); line-height:1; padding:0; }
+  main { padding:calc(env(safe-area-inset-top) + 48px) 16px calc(env(safe-area-inset-bottom) + 96px); overscroll-behavior-y:contain; }
+  .gran { padding:2px 4px 8px; } .gran h1 { margin:0; font-size:calc(34px*var(--dt,1)); letter-spacing:-.02em; }
+  .gruppo { background:var(--sup); border-radius:12px; overflow:hidden; margin-bottom:10px; }
+  .sw { position:relative; overflow:hidden; background:var(--sup); border-bottom:.5px solid var(--linea); } .sw:last-child { border-bottom:0; }
+  .riga { border:0; border-radius:0; margin:0; background:var(--sup); position:relative; touch-action:pan-y; transition:transform .3s cubic-bezier(.32,.72,0,1), background-color .12s; -webkit-user-select:none; user-select:none; }
+  .riga.trasc { transition:none; }
+  .imp { box-shadow:inset 3px 0 0 var(--testo); border-left:0; } .imp.fisso { border:0; } .rou { border-style:solid; }
+  .az-f, .az-e { position:absolute; top:0; bottom:0; width:130px; display:flex; align-items:center; color:#fff; font-weight:600; font-size:calc(15px*var(--dt,1)); }
+  .az-f, .az-e { opacity:0; transition:opacity .1s; } .sw.mov .az-f, .sw.mov .az-e { opacity:1; }
+  .az-f { left:0; background:var(--fatto); padding-left:22px; } .az-e { right:0; background:var(--scaduta); justify-content:flex-end; padding-right:22px; }
+  .spunta { width:26px; height:26px; border-width:1.5px; transition:background-color .2s, border-color .2s, transform .2s; } .fatta .spunta { transform:scale(1.08); }
+  .riga.premuto { background:var(--cella); transform:none; }
+  .fg { background:var(--sup); border-radius:14px 14px 0 0; transition:transform .45s cubic-bezier(.32,.72,0,1); }
+  .vel { backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); transition:opacity .3s; }
+  .mani { width:100%; height:28px; margin:-10px 0 2px; background:none; border-radius:0; touch-action:none; position:relative; }
+  .mani::after { content:""; position:absolute; left:50%; top:10px; width:40px; height:5px; margin-left:-20px; border-radius:3px; background:var(--bordo); }
+  nav { border-top:.5px solid var(--linea); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); }
+  .toast { bottom:calc(env(safe-area-inset-bottom) + 78px); }
+  .ptr { position:fixed; top:calc(env(safe-area-inset-top) + 56px); left:50%; margin-left:-16px; width:32px; height:32px; border-radius:50%; background:var(--sup); box-shadow:0 2px 10px #0003; display:grid; place-items:center; opacity:0; z-index:9; pointer-events:none; color:var(--oggi); font-size:18px; }
+  .gruppo .vuoto { padding:16px; }
 </style>
 </head>
 <body>
-<header>
-  <div><div class="data" id="data"> </div><h1 id="titolo">Oggi</h1></div>
-  <button class="tondo mic" id="mic" aria-label="Detta un impegno" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-  <button class="tondo" id="agg" aria-label="Aggiorna">↻</button>
-</header>
+<header id="barra"><span class="ts" id="titolo-s">Oggi</span><span class="az"><button class="tondo mic" id="mic" aria-label="Detta un impegno" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="tondo" id="agg" aria-label="Aggiorna" hidden>↻</button><button class="tondo" id="piu" aria-label="Aggiungi">+</button></span></header>
+<div class="ptr" id="ptr" aria-hidden="true">↻</div>
 <main>
+  <div class="gran"><div class="data" id="data"> </div><h1 id="titolo">Oggi</h1></div>
   <div class="avviso" id="avviso" hidden></div>
   <section class="sch on" id="s-oggi"></section>
   <section class="sch" id="s-cal">
@@ -128,7 +160,6 @@
     <div id="note-lista"></div>
   </section>
 </main>
-<button class="piu" id="piu" aria-label="Aggiungi">+</button>
 <nav>
   <button class="on" data-v="oggi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>Oggi</button>
   <button data-v="cal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendario</button>
@@ -217,8 +248,13 @@ function toast(testo, azione, nome = "Annulla") {
 const sovrappone = r => r && r.si_sovrappone_a && r.si_sovrappone_a.length ? "Attenzione: si sovrappone a " + r.si_sovrappone_a.map(x => x.titolo).join(", ") : "";
 
 // ---- righe -----------------------------------------------------------------------
-function riga({ ora, dur, titolo, sotto, classe = "", spunta, onApri, giornoIntero }) {
+function riga({ id, ora, dur, titolo, sotto, classe = "", spunta, onApri, giornoIntero }) {
   const r = el("div", { class: `riga ${classe}${spunta && spunta.fatta ? " fatta" : ""}`, role: "button", tabindex: "0" });
+  const w = el("div", { class: "sw" });
+  if (spunta) w.append(el("div", { class: "az-f", "aria-hidden": "true" }, spunta.fatta ? "Riapri" : "Fatto"));
+  if (id) w.append(el("div", { class: "az-e", "aria-hidden": "true" }, "Elimina"));
+  w.append(r);
+  scorri(r, { fatto: spunta ? () => (spunta.fatta ? riapri(spunta.id) : completa(spunta.id, r)) : null, elimina: id ? () => eliminaVoce(id, titolo) : null });
   if (spunta) {
     const b = el("button", { class: "spunta", "aria-label": spunta.fatta ? "Fatto: tocca per riaprire" : "Segna come fatto", html: CHECK });
     b.addEventListener("click", ev => { ev.stopPropagation(); spunta.fatta ? riapri(spunta.id) : completa(spunta.id, r); });
@@ -228,16 +264,44 @@ function riga({ ora, dur, titolo, sotto, classe = "", spunta, onApri, giornoInte
   else if (ora) r.append(el("div", { class: "ora" }, ora, dur ? el("small", {}, durata(dur)) : null));
   r.append(el("div", { class: "tx" }, el("b", {}, titolo), sotto ? el("small", {}, sotto) : null));
   if (onApri) { r.addEventListener("click", onApri); r.addEventListener("keydown", e => { if (e.key === "Enter") onApri(); }); }
-  return r;
+  return w;
 }
-const rigaImpegno = v => riga({ ora: v.ora, dur: v.durata_minuti, giornoIntero: !v.ora, titolo: v.titolo,
+// Scorri a destra = fatto, a sinistra = elimina (con «Annulla»), come nelle app di Apple.
+function scorri(r, az) {
+  let x0 = 0, y0 = 0, dx = 0, att = false, deciso = false, pid = null;
+  r.addEventListener("click", e => { if (r._mosso && Date.now() - r._mosso < 350) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  r.addEventListener("pointerdown", e => { if (e.target.closest(".spunta") || (!az.fatto && !az.elimina)) return; x0 = e.clientX; y0 = e.clientY; dx = 0; att = true; deciso = false; pid = e.pointerId; });
+  r.addEventListener("pointermove", e => {
+    if (!att || e.pointerId !== pid) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!deciso) {
+      if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.5) { deciso = true; r.classList.add("trasc"); r.parentNode.classList.add("mov"); try { r.setPointerCapture(pid); } catch (_) {} }
+      else { if (Math.abs(my) > 8) att = false; return; }
+    }
+    dx = Math.max(az.elimina ? -140 : 0, Math.min(az.fatto ? 140 : 0, mx)); r.style.transform = `translateX(${dx}px)`;
+  });
+  const fine = () => {
+    if (!att) return; att = false; if (!deciso) return;
+    r.classList.remove("trasc"); r.parentNode.classList.remove("mov"); const d = dx; r.style.transform = ""; r._mosso = Date.now();
+    if (d > 80 && az.fatto) az.fatto(); else if (d < -80 && az.elimina) az.elimina();
+  };
+  r.addEventListener("pointerup", fine); r.addEventListener("pointercancel", fine);
+}
+async function eliminaVoce(id, titolo) {
+  try {
+    await chiama("elimina", { id });
+    toast("«" + titolo + "» eliminata", async () => { try { await chiama("ripristina_da_archivio", { id }); ricarica(true); } catch (e) { errore(e); } });
+    ricarica(true);
+  } catch (e) { errore(e); }
+}
+const rigaImpegno = v => riga({ id: v.id, ora: v.ora, dur: v.durata_minuti, giornoIntero: !v.ora, titolo: v.titolo,
   sotto: v.si_ripete ? "si ripete ogni settimana" : (v.note || ""), classe: "imp" + (v.si_ripete ? " fisso" : ""), onApri: () => apri(v.id, v.giorno) });
-const rigaFare = (v, fatta = false) => riga({ ora: v.ora, dur: v.durata_minuti, titolo: v.titolo, sotto: v.scadenza ? "entro il " + lungo(v.scadenza).toLowerCase() : "",
+const rigaFare = (v, fatta = false) => riga({ id: v.id, ora: v.ora, dur: v.durata_minuti, titolo: v.titolo, sotto: v.scadenza ? "entro il " + lungo(v.scadenza).toLowerCase() : "",
   spunta: { id: v.id, fatta }, onApri: () => apri(v.id, v.giorno) });
 function sezione(titolo, righe, vuoto, extra) {
   const f = document.createDocumentFragment();
   f.append(el("h2", {}, titolo, extra ? el("span", {}, extra) : null));
-  if (righe.length) righe.forEach(r => f.append(r)); else if (vuoto) f.append(el("div", { class: "vuoto" }, vuoto));
+  if (righe.length) f.append(el("div", { class: "gruppo" }, righe)); else if (vuoto) f.append(el("div", { class: "vuoto" }, vuoto));
   return f;
 }
 
@@ -255,7 +319,7 @@ async function caricaOggi() {
     el("div", { class: "pross" }, el("small", {}, pross ? `Prossimo · ${pross.ora}` : "Prossimo"), el("b", {}, pross ? pross.titolo : "Niente per oggi"))));
   s.append(sezione("Impegni", g.appuntamenti.map(rigaImpegno), "Nessun impegno"));
   s.append(sezione("Da fare oggi", g.da_fare.map(v => rigaFare(v)), "Niente da fare per oggi", g.da_fare.length ? `${g.da_fare.length} rimaste` : ""));
-  s.append(sezione("Routine", g.routine.map(v => riga({ ora: v.ora, titolo: v.titolo, classe: "rou", spunta: { id: v.id, fatta: v.fatta }, onApri: () => apri(v.id, v.giorno) }))));
+  s.append(sezione("Routine", g.routine.map(v => riga({ id: v.id, ora: v.ora, titolo: v.titolo, classe: "rou", spunta: { id: v.id, fatta: v.fatta }, onApri: () => apri(v.id, v.giorno) }))));
   if (g.rimaste_indietro.length) s.append(sezione("Rimaste indietro", g.rimaste_indietro.map(v => riga({
     ora: v.ora, titolo: v.titolo, sotto: v.giorno ? lungo(v.giorno).toLowerCase() : "", classe: "ind",
     spunta: { id: v.id, fatta: false }, onApri: () => apri(v.id, v.giorno) }))));
@@ -285,8 +349,8 @@ async function caricaGiorno(data) {
   if (!data) { $("#gg-t").textContent = "Scegli un giorno"; return; }
   $("#gg-t").textContent = lungo(data);
   const g = await chiama("leggi_impegni_oggi", { data });
-  const righe = [...g.appuntamenti.map(rigaImpegno), ...g.da_fare.map(v => rigaFare(v)), ...g.routine.map(v => riga({ ora: v.ora, titolo: v.titolo, classe: "rou", onApri: () => apri(v.id, v.giorno) }))];
-  if (righe.length) righe.forEach(r => ag.append(r)); else ag.append(el("div", { class: "vuoto" }, "Niente in programma"));
+  const righe = [...g.appuntamenti.map(rigaImpegno), ...g.da_fare.map(v => rigaFare(v)), ...g.routine.map(v => riga({ id: v.id, ora: v.ora, titolo: v.titolo, classe: "rou", onApri: () => apri(v.id, v.giorno) }))];
+  if (righe.length) ag.append(el("div", { class: "gruppo" }, righe)); else ag.append(el("div", { class: "vuoto" }, "Niente in programma"));
 }
 
 const COLORI = ["#1F8A52", "#7044C9", "#B58100", "#11867C", "#C2367A", "#8C6A45"];
@@ -297,7 +361,7 @@ async function caricaFare() {
   if (!gruppi.length) { box.append(el("div", { class: "vuoto" }, "Niente da fare senza una data")); return; }
   gruppi.forEach((g, i) => {
     box.append(el("div", { class: "gr" }, el("i", { style: `background:${COLORI[i % COLORI.length]}` }), el("b", {}, g.gruppo), el("small", {}, String(g.voci.length))));
-    g.voci.forEach(v => box.append(riga({ titolo: v.titolo, spunta: { id: v.id, fatta: false }, onApri: () => apri(v.id) })));
+    box.append(el("div", { class: "gruppo" }, g.voci.map(v => riga({ id: v.id, titolo: v.titolo, spunta: { id: v.id, fatta: false }, onApri: () => apri(v.id) }))));
   });
 }
 async function cercaOra() {
@@ -307,8 +371,8 @@ async function cercaOra() {
   if ($("#cerca").value.trim() !== testo) return;
   box.replaceChildren();
   if (!r.length) { box.append(el("div", { class: "vuoto" }, "Non trovo niente")); return; }
-  r.forEach(v => box.append(riga({ ora: v.ora, titolo: v.titolo, spunta: v.tipo === "impegno" ? null : { id: v.id, fatta: v.completata },
-    sotto: [v.tipo, v.gruppo, v.giorno ? lungo(v.giorno).toLowerCase() : ""].filter(Boolean).join(" · "), onApri: () => apri(v.id, v.giorno) })));
+  box.append(el("div", { class: "gruppo" }, r.map(v => riga({ id: v.id, ora: v.ora, titolo: v.titolo, spunta: v.tipo === "impegno" ? null : { id: v.id, fatta: v.completata },
+    sotto: [v.tipo, v.gruppo, v.giorno ? lungo(v.giorno).toLowerCase() : ""].filter(Boolean).join(" · "), onApri: () => apri(v.id, v.giorno) }))));
 }
 
 async function caricaProgetti() {
@@ -318,9 +382,9 @@ async function caricaProgetti() {
   if (!p.length) s.append(el("div", { class: "vuoto" }, "Nessun progetto aperto. Tocca + per crearne uno."));
   p.forEach(v => {
     const frase = [v.passi ? `${v.passi_fatti}/${v.passi} passi` : "", v.ore_dedicate ? `${v.ore_dedicate} h dedicate` : "", v.scadenza ? "entro il " + lungo(v.scadenza).toLowerCase() : ""].filter(Boolean).join(" · ");
-    const r = riga({ titolo: v.titolo, sotto: [v.gruppo, frase].filter(Boolean).join(" · "), onApri: () => apri(v.id) });
+    const r = riga({ id: v.id, titolo: v.titolo, sotto: [v.gruppo, frase].filter(Boolean).join(" · "), onApri: () => apri(v.id) });
     if (v.passi) r.querySelector(".tx").append(el("div", { class: "bar" }, el("i", { style: `width:${Math.round(100 * v.passi_fatti / v.passi)}%` })));
-    s.append(r);
+    s.append(el("div", { class: "gruppo" }, r));
   });
 }
 
@@ -329,11 +393,11 @@ async function caricaNote() {
   if (notaModo === "note") {
     const n = await chiama("leggi_note");
     if (!n.length) box.append(el("div", { class: "vuoto" }, "Nessuna nota. Tocca + per scriverne una."));
-    n.forEach(x => { const [prima, ...resto] = x.testo.split("\n"); box.append(riga({ titolo: prima || "(senza titolo)", sotto: resto.join(" ").trim().slice(0, 90), onApri: () => notaForm(x) })); });
+    n.forEach(x => { const [prima, ...resto] = x.testo.split("\n"); box.append(riga({ id: v.id, titolo: prima || "(senza titolo)", sotto: resto.join(" ").trim().slice(0, 90), onApri: () => notaForm(x) })); });
   } else {
     const r = await chiama("leggi_report");
     if (!r.length) box.append(el("div", { class: "vuoto" }, "Nessun report salvato"));
-    r.forEach(x => box.append(riga({ titolo: x.titolo, sotto: (x.creato || "").slice(0, 10).split("-").reverse().join("/"), onApri: () => reportApri(x.id) })));
+    r.forEach(x => box.append(riga({ id: v.id, titolo: x.titolo, sotto: (x.creato || "").slice(0, 10).split("-").reverse().join("/"), onApri: () => reportApri(x.id) })));
   }
 }
 
@@ -732,10 +796,24 @@ $$("nav button").forEach(b => b.addEventListener("click", () => {
   vista = b.dataset.v;
   $$("nav button").forEach(x => x.classList.toggle("on", x === b));
   $$(".sch").forEach(s => s.classList.toggle("on", s.id === "s-" + vista));
-  $("#titolo").textContent = titoli[vista]; $("main").scrollTop = 0; ricarica();
+  $("#titolo").textContent = titoli[vista]; $("#titolo-s").textContent = titoli[vista]; $("main").scrollTop = 0; ricarica();
 }));
 document.addEventListener("visibilitychange", () => { if (!document.hidden && mcp) ricarica(); });
 
+{
+  const barra = $("#barra"), main = $("main");
+  main.addEventListener("scroll", () => barra.classList.toggle("sc", main.scrollTop > 34), { passive: true });
+  try { if (CSS.supports("font", "-apple-system-body")) { const p = el("p", { style: "font:-apple-system-body;position:absolute;visibility:hidden" }, "x"); document.body.append(p); const px = parseFloat(getComputedStyle(p).fontSize); p.remove(); if (px > 8) document.documentElement.style.setProperty("--dt", String(Math.min(1.6, Math.max(0.85, px / 17)))); } } catch (_) {}
+  const ptr = $("#ptr"); let y0 = null, tiro = 0;
+  main.addEventListener("touchstart", e => { y0 = main.scrollTop <= 0 ? e.touches[0].clientY : null; tiro = 0; }, { passive: true });
+  main.addEventListener("touchmove", e => { if (y0 == null) return; tiro = Math.max(0, e.touches[0].clientY - y0); if (tiro > 0) { ptr.style.opacity = Math.min(1, tiro / 70); ptr.style.transform = `translateY(${Math.min(tiro, 90) / 2}px) rotate(${tiro * 3}deg)`; } }, { passive: true });
+  main.addEventListener("touchend", () => { if (tiro > 70) { ptr.classList.add("gira"); ricarica(true).finally(() => ptr.classList.remove("gira")); } ptr.style.opacity = 0; ptr.style.transform = ""; y0 = null; });
+  const fg = $("#fg"); let s0 = null, dd = 0;
+  fg.addEventListener("pointerdown", e => { const h = e.target.closest(".mani"); if (!h) return; s0 = e.clientY; dd = 0; try { h.setPointerCapture(e.pointerId); } catch (_) {} fg.style.transition = "none"; });
+  fg.addEventListener("pointermove", e => { if (s0 == null) return; dd = Math.max(0, e.clientY - s0); fg.style.transform = `translateY(${dd}px)`; });
+  const fineF = () => { if (s0 == null) return; s0 = null; fg.style.transition = ""; fg.style.transform = ""; if (dd > 110) chiudi(); };
+  fg.addEventListener("pointerup", fineF); fg.addEventListener("pointercancel", fineF);
+}
 function mostraLogin() { $("#login").hidden = false; }
 $("#fl").addEventListener("submit", async ev => {
   ev.preventDefault(); const b = $("#vai"); b.disabled = true; $("#el").textContent = "";
